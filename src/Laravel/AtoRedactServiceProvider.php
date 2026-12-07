@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ClauseEight\AtoRedact\Laravel;
+
+use ClauseEight\AtoRedact\Detector\Detectors;
+use ClauseEight\AtoRedact\KeyDictionary;
+use ClauseEight\AtoRedact\Masker;
+use ClauseEight\AtoRedact\Monolog\RedactProcessor;
+use ClauseEight\AtoRedact\Redactor;
+use Illuminate\Log\LogManager;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Masks EU personal data in every record of every configured log channel, after the channel's other processors.
+ */
+final class AtoRedactServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->mergeConfigFrom(__DIR__.'/../../config/ato-redact.php', 'ato-redact');
+
+        $this->app->singleton(Redactor::class, static function ($app): Redactor {
+            $config = $app['config']['ato-redact'];
+
+            return new Redactor(
+                Detectors::create($config['detectors']),
+                KeyDictionary::default(),
+                new Masker($config['token_key'] ?: null),
+                $config['key_categories'],
+                $config['keep_keys'],
+                $config['max_length'],
+            );
+        });
+
+        $this->app->singleton(RedactProcessor::class, static fn ($app) => new RedactProcessor($app->make(Redactor::class)));
+    }
+
+    public function boot(): void
+    {
+        $this->publishes([__DIR__.'/../../config/ato-redact.php' => $this->app->configPath('ato-redact.php')], 'ato-redact-config');
+
+        if (! $this->app['config']->get('ato-redact.enabled')) {
+            return;
+        }
+
+        $config = $this->app['config'];
+        foreach (array_keys($config->get('logging.channels', [])) as $channel) {
+            $taps = (array) $config->get("logging.channels.{$channel}.tap", []);
+            if (! \in_array(RedactTap::class, $taps, true)) {
+                $config->set("logging.channels.{$channel}.tap", [...$taps, RedactTap::class]);
+            }
+        }
+
+        if ($this->app->resolved('log')) {
+            $tap = $this->app->make(RedactTap::class);
+            foreach ($this->app->make(LogManager::class)->getChannels() as $logger) {
+                $tap($logger);
+            }
+        }
+    }
+}

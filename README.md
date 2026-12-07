@@ -1,14 +1,14 @@
 # ATO Redact
 
-Masks EU personal data in log records before they leave a PHP process. A Monolog processor and a Symfony bundle,
-built on the checks of [ATO](https://github.com/Clause-Eight/ato): a national ID, IBAN or card number is masked only
+Masks EU personal data in log records before they leave a PHP process. A Monolog processor, a Symfony bundle and a
+Laravel service provider, built on the checks of [ATO](https://github.com/Clause-Eight/ato): a national ID, IBAN or card number is masked only
 when its check digits confirm it, so order numbers, timestamps and trace IDs stay readable.
 
 ```console
 $ composer require clause-eight/ato-redact
 ```
 
-In a Symfony app that is all: Flex enables the bundle, and every record on every channel is masked after all other
+In a Symfony or Laravel app that is all: Flex enables the bundle, Laravel discovers the provider, and every record on every channel is masked after all other
 processors have run, whatever handler writes it (stderr in a container, files, Loki, Elasticsearch).
 
 ```php
@@ -45,7 +45,7 @@ $logger->error('Import failed', ['exception' => $e, 'row' => "Pop, Ana, {$cnp}"]
 Names, street addresses and phone numbers in free text are not detected: they have no check digit. Put them under
 named keys, which are masked.
 
-## Configuration
+## Symfony configuration
 
 Optional, in `config/packages/ato_redact.yaml`:
 
@@ -60,7 +60,28 @@ ato_redact:
     max_length: 65536
 ```
 
-Without Symfony, push the processor **first**, so that it runs after every other processor:
+## Laravel
+
+Laravel 12 and 13. The provider taps every channel in `config/logging.php`, stacks included, and moves the processor
+behind the channel's own processors and Laravel's `Context`, so `Context::add()` data is masked too. Options are set
+in the environment, or in `config/ato-redact.php` after
+`php artisan vendor:publish --tag=ato-redact-config`:
+
+```dotenv
+ATO_REDACT_KEY=<YOUR_TOKEN_KEY>
+# ATO_REDACT_ENABLED=false turns it off.
+```
+
+Channels built on demand with `Log::build()` are not in the config. Tap them yourself:
+
+```php
+$logger = Log::build(['driver' => 'single', 'path' => storage_path('logs/import.log')]);
+app(\ClauseEight\AtoRedact\Laravel\RedactTap::class)($logger);
+```
+
+## Plain Monolog
+
+Without a framework, push the processor **first**, so that it runs after every other processor:
 
 ```php
 use ClauseEight\AtoRedact\Monolog\RedactProcessor;
