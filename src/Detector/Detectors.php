@@ -59,6 +59,7 @@ final class Detectors
             'ie-ppsn' => IePpsn::class,
             'it-fiscal-code' => ItFiscalCode::class,
             'lt-asmens-kodas' => LtAsmensKodas::class,
+            'lu-national-id' => LuNationalId::class,
             'ro-cnp' => RoCnp::class,
         ];
     }
