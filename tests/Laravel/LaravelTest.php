@@ -6,6 +6,7 @@ namespace ClauseEight\AtoRedact\Tests\Laravel;
 
 use ClauseEight\AtoRedact\Laravel\AtoRedactServiceProvider;
 use ClauseEight\AtoRedact\Laravel\RedactTap;
+use ClauseEight\AtoRedact\Tests\Fixtures\CustomerIdDetector;
 use ClauseEight\AtoRedact\Tests\Symfony\UrlProcessor;
 use ClauseEight\AtoRedact\Tests\Synthetic;
 use Illuminate\Support\Facades\Context;
@@ -37,6 +38,16 @@ final class LaravelTest extends TestCase
             'formatter' => JsonFormatter::class,
             'processors' => [UrlProcessor::class],
         ]);
+    }
+
+    protected function configureCustomDetector($app): void
+    {
+        $app['config']->set('ato-redact.custom_detectors', [CustomerIdDetector::class]);
+    }
+
+    protected function tagCustomDetector($app): void
+    {
+        $app->tag([CustomerIdDetector::class], AtoRedactServiceProvider::DETECTOR_TAG);
     }
 
     protected function disable($app): void
@@ -99,6 +110,27 @@ final class LaravelTest extends TestCase
         $log = file_get_contents($this->logFile);
         self::assertStringNotContainsString($email, $log);
         self::assertStringContainsString('"customer_email":"[contact]"', $log);
+    }
+
+    #[DefineEnvironment('configureCustomDetector')]
+    public function testRunsCustomDetectorsFromConfig(): void
+    {
+        $this->assertCustomDetectorRuns();
+    }
+
+    #[DefineEnvironment('tagCustomDetector')]
+    public function testRunsTaggedCustomDetectors(): void
+    {
+        $this->assertCustomDetectorRuns();
+    }
+
+    private function assertCustomDetectorRuns(): void
+    {
+        UrlProcessor::$url = '/';
+
+        Log::info('Refund for '.CustomerIdDetector::VALID.', not '.CustomerIdDetector::INVALID);
+
+        self::assertStringContainsString('"message":"Refund for [acme-customer-id], not '.CustomerIdDetector::INVALID.'"', file_get_contents($this->logFile));
     }
 
     #[DefineEnvironment('disable')]

@@ -81,7 +81,16 @@ final class CustomerIdDetector extends AbstractDetector
 ```
 
 In Symfony that is all: any service implementing `Detector` is tagged `ato_redact.detector` and runs after the built-in
-detectors. An id already in use fails when the logger is built. Without a framework, pass it to the redactor:
+detectors. In Laravel, list it in `config/ato-redact.php`:
+
+```php
+'custom_detectors' => [App\Logging\CustomerIdDetector::class],
+```
+
+A package that ships detectors tags them in its own service provider instead:
+`$this->app->tag([PeselDetector::class], AtoRedactServiceProvider::DETECTOR_TAG)`.
+
+An id already in use fails when the logger is built. Without a framework, pass it to the redactor:
 `new Redactor([...Detectors::create(), new CustomerIdDetector()], KeyDictionary::default())`.
 
 ## Laravel
