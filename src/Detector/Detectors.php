@@ -25,6 +25,8 @@ final class Detectors
             'bg-egn' => BgEgn::class,
             'bg-id-card' => BgIdCard::class,
             'bg-lnch' => BgLnch::class,
+            'cy-id-card' => CyIdCard::class,
+            'cy-tic' => CyTic::class,
             'hu-taj' => HuTaj::class,
             'hu-tax-id' => HuTaxId::class,
             'ro-cnp' => RoCnp::class,
