@@ -14,6 +14,10 @@ return [
     // serve, is faster. Built-in ids: ClauseEight\AtoRedact\Detector\Detectors::available().
     'detectors' => null,
 
+    // Instead of detectors: the national detectors of these countries and every detector that is not national, such as
+    // ['RO', 'BG', 'HU'] or ATO_REDACT_COUNTRIES=RO,BG,HU. Null runs all countries.
+    'countries' => env('ATO_REDACT_COUNTRIES'),
+
     // Your own detectors: classes implementing ClauseEight\AtoRedact\Detector\Detector, resolved from the container.
     // Packages can tag theirs with AtoRedactServiceProvider::DETECTOR_TAG instead.
     'custom_detectors' => [],

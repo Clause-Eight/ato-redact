@@ -43,6 +43,14 @@ final class AtoRedactBundle extends AbstractBundle
                         ->thenInvalid('Expected a list of detector ids, got %s.')
                     ->end()
                 ->end()
+                ->variableNode('countries')
+                    ->info('Instead of detectors: run the national detectors of these countries (ISO 3166 codes, such as RO, BG, HU) and every detector that is not national. Default: all countries.')
+                    ->defaultNull()
+                    ->validate()
+                        ->ifTrue(static fn ($codes) => \is_array($codes) && array_diff(array_map(static fn ($c) => \is_string($c) ? strtoupper($c) : $c, $codes), [...Detectors::countries(), 'EL']) !== [])
+                        ->thenInvalid('Unknown country in %s; available: '.implode(', ', Detectors::countries()).'.')
+                    ->end()
+                ->end()
                 ->arrayNode('key_categories')
                     ->info('Data categories masked by key name. Special categories (GDPR Art. 9) are always masked.')
                     ->enumPrototype()
@@ -55,10 +63,14 @@ final class AtoRedactBundle extends AbstractBundle
                     ->scalarPrototype()->end()
                 ->end()
                 ->integerNode('max_length')->min(1024)->defaultValue(65536)->end()
+            ->end()
+            ->validate()
+                ->ifTrue(static fn (array $config) => $config['detectors'] !== null && $config['countries'] !== null)
+                ->thenInvalid('Set either detectors or countries, not both.')
             ->end();
     }
 
-    /** @param array{enabled: bool, token_key: ?string, detectors: list<string>|null, key_categories: list<string>, keep_keys: list<string>, max_length: int} $config */
+    /** @param array{enabled: bool, token_key: ?string, detectors: list<string>|null, countries: list<string>|null, key_categories: list<string>, keep_keys: list<string>, max_length: int} $config */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         $builder->registerForAutoconfiguration(Detector::class)->addTag(self::DETECTOR_TAG);
@@ -77,7 +89,7 @@ final class AtoRedactBundle extends AbstractBundle
 
         $services->set('ato_redact.detectors', 'array')
             ->factory([Detectors::class, 'create'])
-            ->args([$config['detectors'], tagged_iterator(self::DETECTOR_TAG)]);
+            ->args([$config['detectors'], tagged_iterator(self::DETECTOR_TAG), $config['countries']]);
 
         $services->set('ato_redact.redactor', Redactor::class)
             ->args([

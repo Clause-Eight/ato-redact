@@ -58,8 +58,11 @@ Optional, in `config/packages/ato_redact.yaml`:
 ato_redact:
     # Keyed-hash tokens ([email:3f9a1c0b]) let you follow one person across records without seeing the value.
     token_key: '%env(default::ATO_REDACT_KEY)%'
-    # Unset runs every detector, built-in and custom; a list runs exactly those. A shorter list is faster.
-    detectors: [email, iban, card, eu-phone, ro-cnp, ro-id-card, bg-egn, hu-tax-id, hu-taj]
+    # The national numbers of the countries you serve, plus every detector that works everywhere (email, IBAN,
+    # card, phone...) and your own. About three times faster than all 26 countries.
+    countries: [RO, BG, HU]
+    # Or exactly these detectors, built-in or custom. Unset (and no countries) runs everything.
+    # detectors: [email, iban, card, eu-phone, ro-cnp, ro-id-card]
     # Also available: location, online-identifier, demographic.
     key_categories: [name, contact, address, government-identifier, financial, birth-date, special-category]
     keep_keys: [email_template]
@@ -107,6 +110,8 @@ in the environment, or in `config/ato-redact.php` after
 
 ```dotenv
 ATO_REDACT_KEY=<YOUR_TOKEN_KEY>
+# National detectors of these countries only (detectors that work everywhere always run).
+ATO_REDACT_COUNTRIES=RO,BG,HU
 # ATO_REDACT_ENABLED=false turns it off.
 ```
 
@@ -133,7 +138,7 @@ $logger->pushProcessor(new WebProcessor());
 - **Fails closed.** If masking throws, the record is written as `[ato-redact: record dropped, redaction failed]` with
   empty context, never unmasked.
 - **Cost.** About 9 µs for a short record and 30 µs for a typical one with context on PHP 8.5; a 3.6 KB body full of
-  numbers takes about 0.3 ms (`php bench/records.php`). Listing only the detectors you need makes it faster.
+  numbers takes about 0.3 ms (`php bench/records.php`). With `countries: [RO, BG, HU]` that is 11 µs and 90 µs.
 - **Same answers as ATO.** The detectors are ports of ATO's. Tests check them against ATO's own verdicts on 15,200
   synthetic values and 11,533 field names (`bin/refresh-ato-data`).
 - **Processors on handlers** run after this one. If one adds personal data, push this processor on that handler too.
