@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ClauseEight\AtoRedact;
 
 use ClauseEight\AtoRedact\DependencyInjection\RedactLastPass;
+use ClauseEight\AtoRedact\Detector\Detector;
 use ClauseEight\AtoRedact\Detector\Detectors;
 use ClauseEight\AtoRedact\Monolog\RedactProcessor;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
@@ -14,12 +15,15 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 /**
  * Masks EU personal data in every log record of every channel, after all other logger processors have run.
  */
 final class AtoRedactBundle extends AbstractBundle
 {
+    public const DETECTOR_TAG = 'ato_redact.detector';
+
     protected string $extensionAlias = 'ato_redact';
 
     public function configure(DefinitionConfigurator $definition): void
@@ -31,10 +35,13 @@ final class AtoRedactBundle extends AbstractBundle
                     ->info('Secret for keyed-hash tokens ([email:3f9a1c0b]). Leave empty for plain labels ([email]).')
                     ->defaultNull()
                 ->end()
-                ->arrayNode('detectors')
-                    ->info('Detectors to run on values. Default: all.')
-                    ->enumPrototype()->values(array_keys(Detectors::available()))->end()
-                    ->defaultValue(array_keys(Detectors::available()))
+                ->variableNode('detectors')
+                    ->info('Ids of the detectors to run on values, built-in or custom. Default: all.')
+                    ->defaultNull()
+                    ->validate()
+                        ->ifTrue(static fn ($ids) => $ids !== null && (! \is_array($ids) || ! array_is_list($ids) || array_filter($ids, 'is_string') !== $ids))
+                        ->thenInvalid('Expected a list of detector ids, got %s.')
+                    ->end()
                 ->end()
                 ->arrayNode('key_categories')
                     ->info('Data categories masked by key name. Special categories (GDPR Art. 9) are always masked.')
@@ -51,9 +58,11 @@ final class AtoRedactBundle extends AbstractBundle
             ->end();
     }
 
-    /** @param array{enabled: bool, token_key: ?string, detectors: list<string>, key_categories: list<string>, keep_keys: list<string>, max_length: int} $config */
+    /** @param array{enabled: bool, token_key: ?string, detectors: list<string>|null, key_categories: list<string>, keep_keys: list<string>, max_length: int} $config */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
+        $builder->registerForAutoconfiguration(Detector::class)->addTag(self::DETECTOR_TAG);
+
         if (! $config['enabled']) {
             return;
         }
@@ -68,7 +77,7 @@ final class AtoRedactBundle extends AbstractBundle
 
         $services->set('ato_redact.detectors', 'array')
             ->factory([Detectors::class, 'create'])
-            ->args([$config['detectors']]);
+            ->args([$config['detectors'], tagged_iterator(self::DETECTOR_TAG)]);
 
         $services->set('ato_redact.redactor', Redactor::class)
             ->args([
