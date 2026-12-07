@@ -55,6 +55,8 @@ final class Detectors
             'hu-personal-id' => HuPersonalId::class,
             'hu-taj' => HuTaj::class,
             'hu-tax-id' => HuTaxId::class,
+            'ie-eircode' => IeEircode::class,
+            'ie-ppsn' => IePpsn::class,
             'ro-cnp' => RoCnp::class,
         ];
     }
