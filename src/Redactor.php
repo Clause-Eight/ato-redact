@@ -1,0 +1,271 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ClauseEight\AtoRedact;
+
+use ClauseEight\AtoRedact\Detector\Detector;
+use ClauseEight\AtoRedact\Detector\Detectors;
+use ClauseEight\AtoRedact\Detector\Matcher;
+use ClauseEight\AtoRedact\Detector\Policy;
+
+/**
+ * Replaces EU personal data in strings and log context with tokens.
+ *
+ * GDPR Art. 5(1)(c) data minimisation and Art. 32 security of processing: values are masked in memory before a
+ * record reaches any handler; nothing is stored or sent. Values under a key whose name says it holds personal data
+ * are masked whatever they look like; other strings are masked where a detector's check confirms a value.
+ */
+final class Redactor
+{
+    public const DEFAULT_KEY_CATEGORIES = ['name', 'contact', 'address', 'government-identifier', 'financial', 'birth-date', 'special-category'];
+
+    private const KEYWORD_REACH = 48;
+
+    private const MAX_DEPTH = 10;
+
+    private const REFERENCE_WORDS = [
+        'order', 'invoice', 'request', 'trace', 'transaction', 'txn', 'shipment', 'tracking', 'awb', 'correlation',
+        'session', 'receipt', 'timestamp', 'time', 'epoch', 'created', 'updated', 'expires', 'duration', 'ms',
+    ];
+
+    /** @var list<Detector> */
+    private readonly array $detectors;
+
+    /** @var array<string, true> */
+    private readonly array $keyCategories;
+
+    /** @var array<string, true> */
+    private readonly array $keepKeys;
+
+    private int $depth = 0;
+
+    /**
+     * @param list<Detector>|null $detectors     null for all
+     * @param list<string>        $keyCategories data categories masked by key name; special categories are always masked
+     * @param list<string>        $keepKeys      key names that are never masked by name, compared case-insensitively
+     */
+    public function __construct(
+        ?array $detectors = null,
+        private readonly ?KeyDictionary $keys = null,
+        private readonly Masker $masker = new Masker(),
+        array $keyCategories = self::DEFAULT_KEY_CATEGORIES,
+        array $keepKeys = [],
+        private readonly int $maxLength = 65536,
+    ) {
+        $this->detectors = $detectors ?? Detectors::create();
+        $this->keyCategories = array_fill_keys([...$keyCategories, 'special-category'], true);
+        $this->keepKeys = array_fill_keys(array_map('strtolower', $keepKeys), true);
+    }
+
+    public static function default(#[\SensitiveParameter] ?string $tokenKey = null): self
+    {
+        return new self(keys: KeyDictionary::default(), masker: new Masker($tokenKey));
+    }
+
+    /** Redacts a value of any shape: strings, numbers, arrays, objects, exceptions. */
+    public function redact(mixed $value, ?string $key = null): mixed
+    {
+        if ($key !== null && ! \is_array($value) && ! \is_object($value) && $value !== null && ! \is_bool($value)) {
+            $class = $this->classifyKey($key);
+            if ($class !== null) {
+                return $this->masker->mask($class->kind(), (string) $value);
+            }
+        }
+
+        return match (true) {
+            \is_string($value) => $this->redactJson($value) ?? $this->redactString($value, $key),
+            \is_int($value) => $this->redactInt($value, $key),
+            \is_array($value) => $this->redactArray($value, $key),
+            $value instanceof \Throwable => (new ThrowableRedactor($this))->redact($value),
+            \is_object($value) => $this->redactObject($value, $key),
+            default => $value,
+        };
+    }
+
+    /**
+     * @param array<array-key, mixed> $values
+     *
+     * @return array<array-key, mixed>
+     */
+    public function redactArray(array $values, ?string $parentKey = null): array
+    {
+        if ($this->depth >= self::MAX_DEPTH) {
+            return ['…' => 'over '.self::MAX_DEPTH.' levels, not logged'];
+        }
+
+        $class = $parentKey === null ? null : $this->classifyKey($parentKey);
+
+        ++$this->depth;
+        try {
+            foreach ($values as $key => $value) {
+                $values[$key] = $class !== null && \is_scalar($value) && ! \is_bool($value)
+                    ? $this->masker->mask($class->kind(), (string) $value)
+                    : $this->redact($value, \is_string($key) ? $key : $parentKey);
+            }
+        } finally {
+            --$this->depth;
+        }
+
+        return $values;
+    }
+
+    /** @param string|null $label the key or text that labels the string, for keyword and reference checks */
+    public function redactString(string $text, ?string $label = null): string
+    {
+        if (\strlen($text) > $this->maxLength) {
+            $text = substr($text, 0, $this->maxLength).'…[truncated]';
+        }
+
+        $digits = \strlen($text) - \strlen(preg_replace('/\d+/', '', $text) ?? $text);
+        $active = array_filter(
+            $this->detectors,
+            static fn (Detector $d) => $digits >= $d->minDigits() && ($d->needs() === null || str_contains($text, $d->needs())),
+        );
+
+        foreach ($active as $detector) {
+            $text = $this->apply($detector, $text, $label);
+        }
+
+        return $text;
+    }
+
+    /** Masks a JSON object or array logged as a string key by key, as if it were context. */
+    private function redactJson(string $value): ?string
+    {
+        $start = ltrim(substr($value, 0, 16));
+        if ($start === '' || ($start[0] !== '{' && $start[0] !== '[') || \strlen($value) > $this->maxLength) {
+            return null;
+        }
+
+        $decoded = json_decode($value, true, self::MAX_DEPTH);
+        if (! \is_array($decoded)) {
+            return null;
+        }
+
+        return json_encode($this->redactArray($decoded), \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_PRESERVE_ZERO_FRACTION | \JSON_INVALID_UTF8_SUBSTITUTE) ?: null;
+    }
+
+    private function redactInt(int $value, ?string $key): int|string
+    {
+        $text = (string) $value;
+        $redacted = $this->redactString($text, $key);
+
+        return $redacted === $text ? $value : $redacted;
+    }
+
+    /** @return array<array-key, mixed>|object */
+    private function redactObject(object $value, ?string $key): array|object
+    {
+        return match (true) {
+            $value instanceof \DateTimeInterface, $value instanceof \UnitEnum, $value instanceof \Closure => $value,
+            $value instanceof \JsonSerializable => $this->redact($value->jsonSerialize(), $key),
+            $value instanceof \Stringable => $this->redactString((string) $value, $key),
+            default => ['@class' => $value::class] + $this->redactArray(get_object_vars($value), $key),
+        };
+    }
+
+    private function classifyKey(string $key): ?KeyClass
+    {
+        if ($this->keys === null || isset($this->keepKeys[strtolower($key)])) {
+            return null;
+        }
+
+        $class = $this->keys->classify($key);
+
+        return $class !== null && isset($this->keyCategories[$class->category]) ? $class : null;
+    }
+
+    private function apply(Detector $detector, string $text, ?string $label): string
+    {
+        $matches = Matcher::all($detector->pattern(), $text);
+        if ($matches === []) {
+            return $text;
+        }
+
+        $out = '';
+        $done = 0;
+        foreach ($matches as [$candidate, $start]) {
+            if ($start < $done) {
+                continue;
+            }
+
+            $candidate = $this->confirm($detector, $text, $candidate, $start, $label);
+            if ($candidate === null) {
+                continue;
+            }
+
+            $out .= substr($text, $done, $start - $done).$this->masker->mask($detector->id(), $detector->normalize($candidate));
+            $done = $start + \strlen($candidate);
+        }
+
+        return $out.substr($text, $done);
+    }
+
+    /** Returns the part of the candidate to mask, or null. */
+    private function confirm(Detector $detector, string $text, string $candidate, int $start, ?string $label): ?string
+    {
+        while (true) {
+            if (self::bounded($text, $start, $start + \strlen($candidate)) && $detector->valid($detector->normalize($candidate))) {
+                return $this->allowed($detector, $text, $start, $label) ? $candidate : null;
+            }
+
+            $cut = max((int) strrpos($candidate, ' '), (int) strrpos($candidate, '-'));
+            if (! $detector->trimGroups() || $cut <= 0) {
+                return null;
+            }
+
+            $candidate = substr($candidate, 0, $cut);
+        }
+    }
+
+    private function allowed(Detector $detector, string $text, int $start, ?string $label): bool
+    {
+        if ($detector->policy() === Policy::Always) {
+            return true;
+        }
+
+        $before = ($label ?? '').' '.substr($text, max(0, $start - self::KEYWORD_REACH), min($start, self::KEYWORD_REACH));
+        $keyword = self::containsWord($before, $detector->keywords());
+
+        return match ($detector->policy()) {
+            Policy::WithKeyword => $keyword,
+            Policy::UnlessReference => $keyword || ! self::containsWord($before, self::REFERENCE_WORDS),
+        };
+    }
+
+    /** @param list<string> $words */
+    private static function containsWord(string $haystack, array $words): bool
+    {
+        $haystack = ' '.mb_strtolower(preg_replace('/[^\p{L}\p{N}]+|(?<=\p{Ll})(?=\p{Lu})/u', ' ', mb_scrub($haystack, 'UTF-8')) ?? '', 'UTF-8').' ';
+        foreach ($words as $word) {
+            if (str_contains($haystack, ' '.str_replace(['_', '-'], ' ', $word).' ')
+                || str_contains($haystack, ' '.str_replace(['_', '-'], ' ', $word).'id ')
+                || str_contains($haystack, ' '.str_replace(['_', '-'], ' ', $word).'no ')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** ATO's rule: a candidate that is part of a longer token, or of a decimal number, is not a value. */
+    private static function bounded(string $text, int $start, int $end): bool
+    {
+        if ($start > 0) {
+            $c = $text[$start - 1];
+            if (ctype_alnum($c) || ($c === '.' || $c === ',') && $start > 1 && ctype_digit($text[$start - 2])) {
+                return false;
+            }
+        }
+
+        if ($end < \strlen($text)) {
+            $c = $text[$end];
+            if (ctype_alnum($c) || ($c === '.' || $c === ',') && $end + 1 < \strlen($text) && ctype_digit($text[$end + 1])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

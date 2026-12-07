@@ -1,0 +1,15 @@
+#!/bin/sh
+# Regenerates the dictionary and conformance fixtures from ATO. Usage: bin/refresh-ato-data /path/to/ato
+set -eu
+
+ato=${1:?usage: bin/refresh-ato-data /path/to/ato checkout}
+root=$(cd "$(dirname "$0")/.." && pwd)
+detectors=$(php -r 'require $argv[1]."/vendor/autoload.php"; echo implode(" ", array_keys(ClauseEight\AtoRedact\Detector\Detectors::available()));' "$root")
+
+cd "$ato"
+go run ./cmd/ato-export keys > "$root/resources/keys.json"
+go run ./cmd/ato-export key-cases > "$root/tests/Fixtures/key-cases.jsonl"
+# shellcheck disable=SC2086
+go run ./cmd/ato-export conformance -n 500 $detectors > "$root/tests/Fixtures/conformance.jsonl"
+git rev-parse --short HEAD > "$root/resources/ATO_REVISION"
+echo "Refreshed from ATO $(cat "$root/resources/ATO_REVISION"); run composer test."
