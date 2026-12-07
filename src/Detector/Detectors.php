@@ -34,6 +34,7 @@ final class Detectors
             'de-pension' => DePension::class,
             'de-stnr' => DeStnr::class,
             'de-tax-id' => DeTaxId::class,
+            'ee-isikukood' => EeIsikukood::class,
             'hu-taj' => HuTaj::class,
             'hu-tax-id' => HuTaxId::class,
             'ro-cnp' => RoCnp::class,
