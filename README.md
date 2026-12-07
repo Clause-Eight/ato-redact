@@ -44,7 +44,7 @@ $logger->error('Import failed', ['exception' => $e, 'row' => "Pop, Ana, {$cnp}"]
     LT, LU, LV, MT, NL, PL, PT, RO, SE, SI.
 
   Each detector follows one of three rules. Most numbers with a strong check (a CNP, a PESEL, a Steuer-ID) are masked
-  unless a word such as *order*, *timestamp* or *id* labels them (`payoutId`), and no keyword does. Numbers whose check passes for many random numbers (a
+  unless a word such as *order* or *timestamp* labels them, or a key such as `payoutId`, and no keyword does. Numbers whose check passes for many random numbers (a
   Dutch BSN, a Greek AFM: about one in ten nine-digit numbers) and ID card numbers without any check are masked only
   next to their keyword, such as *BSN* or *passport no*, or under a key with that name. Formats that cannot be
   anything else (an IBAN, an email address, an MRZ) are always masked. [docs/detectors.md](docs/detectors.md) lists

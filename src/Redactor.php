@@ -27,8 +27,10 @@ final class Redactor
     private const REFERENCE_WORDS = [
         'order', 'invoice', 'request', 'trace', 'transaction', 'txn', 'shipment', 'tracking', 'awb', 'correlation',
         'session', 'receipt', 'timestamp', 'time', 'epoch', 'created', 'updated', 'expires', 'duration', 'ms',
-        'id', 'uuid', 'ref', 'reference',
     ];
+
+    /** Reference words that count only in a key (payoutId): in text, "customer with BG id" labels the identifier. */
+    private const KEY_REFERENCE_WORDS = ['id', 'uuid', 'ref', 'reference'];
 
     /** A quoted argument PHP cut short in a stack trace ('4271590271465...'), with a digit run or an @ in it. */
     private const TRACE_ARGUMENT = "/'(?=[^'\\n]*(?:\\d{6}|@))[^'\\n]{1,64}\\.\\.\\.'/";
@@ -329,7 +331,8 @@ final class Redactor
 
         return match ($detector->policy()) {
             Policy::WithKeyword => $keyword,
-            Policy::UnlessReference => $keyword || ! self::containsWord($before, self::REFERENCE_WORDS),
+            Policy::UnlessReference => $keyword || ! self::containsWord($before, self::REFERENCE_WORDS)
+                && ($label === null || ! self::containsWord($label, self::KEY_REFERENCE_WORDS)),
         };
     }
 

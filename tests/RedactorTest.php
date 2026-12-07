@@ -231,6 +231,7 @@ final class RedactorTest extends TestCase
         $egn = Synthetic::valid('bg-egn');
 
         self::assertSame(['payoutId' => $egn, 'egn' => '[bg-egn]'], Redactor::default()->redactArray(['payoutId' => $egn, 'egn' => $egn]));
+        self::assertSame('KYC failed for customer with BG id [bg-egn]', Redactor::default()->redactString("KYC failed for customer with BG id {$egn}"));
     }
 
     public function testAValueMaskedByKeyGetsTheSameTokenAsInText(): void
