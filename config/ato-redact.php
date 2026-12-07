@@ -10,8 +10,13 @@ return [
     // Secret for keyed-hash tokens ([email:3f9a1c0b]); leave empty for plain labels ([email]).
     'token_key' => env('ATO_REDACT_KEY'),
 
-    // Detectors run on values; null runs all: email, iban, card, ro-cnp, bg-egn, hu-tax-id, hu-taj.
+    // Ids of the detectors run on values, built-in or custom; null runs all.
+    // Built in: email, iban, card, ro-cnp, bg-egn, hu-tax-id, hu-taj.
     'detectors' => null,
+
+    // Your own detectors: classes implementing ClauseEight\AtoRedact\Detector\Detector, resolved from the container.
+    // Packages can tag theirs with AtoRedactServiceProvider::DETECTOR_TAG instead.
+    'custom_detectors' => [],
 
     // Data categories masked by key name. Special categories (GDPR Art. 9) are always masked.
     // Also available: location, online-identifier, demographic.
