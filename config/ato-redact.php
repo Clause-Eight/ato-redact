@@ -10,8 +10,8 @@ return [
     // Secret for keyed-hash tokens ([email:3f9a1c0b]); leave empty for plain labels ([email]).
     'token_key' => env('ATO_REDACT_KEY'),
 
-    // Ids of the detectors run on values, built-in or custom; null runs all.
-    // Built in: email, iban, card, ro-cnp, bg-egn, hu-tax-id, hu-taj.
+    // Ids of the detectors run on values, built-in or custom; null runs all. A shorter list, such as the countries you
+    // serve, is faster. Built-in ids: ClauseEight\AtoRedact\Detector\Detectors::available().
     'detectors' => null,
 
     // Your own detectors: classes implementing ClauseEight\AtoRedact\Detector\Detector, resolved from the container.

@@ -42,7 +42,7 @@ final class DetectorsTest extends TestCase
 
     public function testRejectsAnUnknownId(): void
     {
-        $this->expectExceptionMessage('Unknown detector "nope"; available: email, iban, card, ro-cnp, bg-egn, hu-tax-id, hu-taj, acme-customer-id.');
+        $this->expectExceptionMessage('Unknown detector "nope"; available: '.implode(', ', [...array_keys(Detectors::available()), 'acme-customer-id']).'.');
 
         Detectors::create(['nope'], [new CustomerIdDetector()]);
     }

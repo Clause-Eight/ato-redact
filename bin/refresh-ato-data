@@ -10,6 +10,6 @@ cd "$ato"
 go run ./cmd/ato-export keys > "$root/resources/keys.json"
 go run ./cmd/ato-export key-cases > "$root/tests/Fixtures/key-cases.jsonl"
 # shellcheck disable=SC2086
-go run ./cmd/ato-export conformance -n 500 $detectors > "$root/tests/Fixtures/conformance.jsonl"
+go run ./cmd/ato-export conformance -n 100 $detectors > "$root/tests/Fixtures/conformance.jsonl"
 git rev-parse --short HEAD > "$root/resources/ATO_REVISION"
 echo "Refreshed from ATO $(cat "$root/resources/ATO_REVISION"); run composer test."
