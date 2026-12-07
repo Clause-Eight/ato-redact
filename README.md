@@ -155,7 +155,7 @@ $logger->pushProcessor(new WebProcessor());
 - **Cost.** About 9 µs for a short record and 30 µs for a typical one with context on PHP 8.5; a 3.6 KB body full of
   numbers takes about 0.3 ms (`php bench/records.php`). With `countries: [RO, BG, HU]` that is 11 µs and 90 µs.
 - **Same answers as ATO.** The detectors are ports of ATO's. Tests check them against ATO's own verdicts on 15,200
-  synthetic values and 11,533 field names (`bin/refresh-ato-data`).
+  synthetic values and 11,887 field names (`bin/refresh-ato-data`).
 - **Processors on handlers** run after this one. If one adds personal data, push this processor on that handler too.
 - **Tokens with a key are pseudonymous, not anonymous** (GDPR Art. 4(5)): keep the key secret and rotate it.
 - Strings longer than `max_length` are cut before scanning, and nesting deeper than 10 levels is not logged.
