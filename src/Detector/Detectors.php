@@ -71,6 +71,9 @@ final class Detectors
             'pl-nrb' => PlNrb::class,
             'pl-pesel' => PlPesel::class,
             'pl-regon' => PlRegon::class,
+            'pt-citizen-card' => PtCitizenCard::class,
+            'pt-nif' => PtNif::class,
+            'pt-niss' => PtNiss::class,
             'ro-cnp' => RoCnp::class,
         ];
     }
