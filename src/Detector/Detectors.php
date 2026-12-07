@@ -15,6 +15,12 @@ final class Detectors
     public static function available(): array
     {
         return [
+            'jwt-personal' => JwtPersonal::class,
+            'mrz' => Mrz::class,
+            'linkedin-profile' => LinkedinProfile::class,
+            'what3words' => What3words::class,
+            'ga-client-id' => GaClientId::class,
+            'meta-pixel-cookie' => MetaPixelCookie::class,
             'email' => Email::class,
             'iban' => Iban::class,
             'card' => Card::class,
@@ -80,6 +86,11 @@ final class Detectors
             'se-personnummer' => SePersonnummer::class,
             'si-emso' => SiEmso::class,
             'si-tax-number' => SiTaxNumber::class,
+            'eu-vat' => EuVat::class,
+            'iccid' => Iccid::class,
+            'imei' => Imei::class,
+            'passport' => Passport::class,
+            'eu-phone' => EuPhone::class,
         ];
     }
 
