@@ -62,6 +62,7 @@ final class Detectors
             'lu-national-id' => LuNationalId::class,
             'lv-personal-code' => LvPersonalCode::class,
             'lv-personal-code-new' => LvPersonalCodeNew::class,
+            'mt-id-card' => MtIdCard::class,
             'ro-cnp' => RoCnp::class,
         ];
     }
