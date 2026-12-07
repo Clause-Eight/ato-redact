@@ -9,7 +9,7 @@ tested against ATO's verdicts on synthetic values (`tests/ConformanceTest.php`).
 - **always**: masked wherever the check passes. Formats that cannot be anything else.
 - **unless a reference word**: masked unless a word for a business number labels it and no keyword does: *order*,
   *invoice*, *request*, *trace*, *transaction*, *shipment*, *tracking*, *session*, *receipt*, *timestamp*, *created*,
-  *updated*, *expires*, *duration* and similar, in the key or up to 48 bytes before the value.
+  *updated*, *expires*, *duration*, *id*, *ref* and similar, in the key or up to 48 bytes before the value.
 - **keyword only**: masked only with one of its keywords in the key or up to 48 bytes (plus the keyword) before the
   value. For numbers without a check digit, and for checks that pass for about 3 in 100 random numbers or more.
 

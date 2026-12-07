@@ -71,7 +71,7 @@ final class BundleTest extends TestCase
 
         self::assertStringNotContainsString($email, $log);
         self::assertStringNotContainsString($cnp, $log);
-        self::assertStringContainsString('"message":"Signup for [contact]"', $log);
+        self::assertStringContainsString('"message":"Signup for [email]"', $log);
         self::assertStringContainsString('"url":"/account?email=[email]"', $log);
         self::assertStringContainsString('"channel":"payments"', $log);
         self::assertStringContainsString('no account for [email]', $log);

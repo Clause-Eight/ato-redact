@@ -29,7 +29,7 @@ final class RedactProcessorTest extends TestCase
 
         $record = $handler->getRecords()[0];
         self::assertSame('Payment from [iban] failed', $record->message);
-        self::assertSame(['email' => '[contact]', 'attempt' => 2], $record->context);
+        self::assertSame(['email' => '[email]', 'attempt' => 2], $record->context);
         self::assertSame(['url' => '/reset?to=[email]'], $record->extra);
     }
 

@@ -18,7 +18,7 @@ use ClauseEight\AtoRedact\Detector\Policy;
  */
 final class Redactor
 {
-    public const DEFAULT_KEY_CATEGORIES = ['name', 'contact', 'address', 'government-identifier', 'financial', 'birth-date', 'special-category'];
+    public const DEFAULT_KEY_CATEGORIES = ['name', 'contact', 'address', 'government-identifier', 'financial', 'birth-date', 'special-category', Secrets::KIND];
 
     private const KEYWORD_REACH = 48;
 
@@ -27,7 +27,11 @@ final class Redactor
     private const REFERENCE_WORDS = [
         'order', 'invoice', 'request', 'trace', 'transaction', 'txn', 'shipment', 'tracking', 'awb', 'correlation',
         'session', 'receipt', 'timestamp', 'time', 'epoch', 'created', 'updated', 'expires', 'duration', 'ms',
+        'id', 'uuid', 'ref', 'reference',
     ];
+
+    /** A quoted argument PHP cut short in a stack trace ('4271590271465...'), with a digit run or an @ in it. */
+    private const TRACE_ARGUMENT = "/'(?=[^'\\n]*(?:\\d{6}|@))[^'\\n]{1,64}\\.\\.\\.'/";
 
     /** @var list<Detector> */
     private readonly array $detectors;
@@ -46,11 +50,14 @@ final class Redactor
     /** @var array<string, true> */
     private readonly array $keepKeys;
 
+    private readonly ?Secrets $secrets;
+
     private int $depth = 0;
 
     /**
      * @param list<Detector>|null $detectors     null for all
-     * @param list<string>        $keyCategories data categories masked by key name; special categories are always masked
+     * @param list<string>        $keyCategories data categories masked by key name, and "secret" for credentials and
+     *                                           card verification codes; special categories are always masked
      * @param list<string>        $keepKeys      key names that are never masked by name, compared case-insensitively
      * @param Samples|null        $samples       published sample values to leave unmasked; null masks them too
      */
@@ -67,6 +74,7 @@ final class Redactor
         $this->byDigits = self::byDigits($this->detectors);
         $this->keyCategories = array_fill_keys([...$keyCategories, 'special-category'], true);
         $this->keepKeys = array_fill_keys(array_map('strtolower', $keepKeys), true);
+        $this->secrets = \in_array(Secrets::KIND, $keyCategories, true) ? new Secrets() : null;
     }
 
     public static function default(#[\SensitiveParameter] ?string $tokenKey = null): self
@@ -80,7 +88,7 @@ final class Redactor
         if ($key !== null && ! \is_array($value) && ! \is_object($value) && $value !== null && ! \is_bool($value)) {
             $class = $this->classifyKey($key);
             if ($class !== null) {
-                return $this->masker->mask($class->kind(), (string) $value);
+                return $this->maskByKey($class, (string) $value);
             }
         }
 
@@ -111,7 +119,7 @@ final class Redactor
         try {
             foreach ($values as $key => $value) {
                 $values[$key] = $class !== null && \is_scalar($value) && ! \is_bool($value)
-                    ? $this->masker->mask($class->kind(), (string) $value)
+                    ? $this->maskByKey($class, (string) $value)
                     : $this->redact($value, \is_string($key) ? $key : $parentKey);
             }
         } finally {
@@ -128,6 +136,11 @@ final class Redactor
             $text = substr($text, 0, $this->maxLength).'…[truncated]';
         }
 
+        // PHP shortens string arguments in a trace to 15 characters, too few for any check to confirm a value.
+        if (str_contains($text, '#0 ') && str_contains($text, "...'")) {
+            $text = preg_replace(self::TRACE_ARGUMENT, "'[trace-argument]'", $text) ?? $text;
+        }
+
         $digits = \strlen($text) - \strlen(preg_replace('/\d+/', '', $text) ?? $text);
         $squashed = null;
         foreach ($this->byDigits[min($digits, \count($this->byDigits) - 1)] as [$detector, $needs, $keywords]) {
@@ -141,7 +154,8 @@ final class Redactor
             $text = $this->apply($detector, $text, $label);
         }
 
-        return $text;
+        // After the detectors, so a JWT that carries personal data keeps its own token.
+        return $this->secrets?->redactString($text) ?? $text;
     }
 
     /** Masks a JSON object or array logged as a string key by key, as if it were context. */
@@ -181,13 +195,68 @@ final class Redactor
 
     private function classifyKey(string $key): ?KeyClass
     {
-        if ($this->keys === null || isset($this->keepKeys[strtolower($key)])) {
+        if (isset($this->keepKeys[strtolower($key)])) {
+            return null;
+        }
+
+        if ($this->secrets?->isSecretKey($key)) {
+            return new KeyClass(Secrets::KIND);
+        }
+
+        if ($this->keys === null) {
             return null;
         }
 
         $class = $this->keys->classify($key);
 
         return $class !== null && isset($this->keyCategories[$class->category]) ? $class : null;
+    }
+
+    /**
+     * Masks a value under a personal-data key. A value a detector confirms whole gets that detector's token, made from
+     * its normalized form, so an address under "email" and the same address in a message share one token.
+     */
+    private function maskByKey(KeyClass $class, string $value): string
+    {
+        if ($class->category === Secrets::KIND) {
+            return '['.Secrets::KIND.']';
+        }
+
+        if ($class->special === null && ($whole = $this->wholeValue($value)) !== null) {
+            return $this->token(...$whole);
+        }
+
+        return $this->masker->mask($class->kind(), $value);
+    }
+
+    /** Email addresses are case-insensitive, so Ana@x.ro and ana@x.ro get one token. */
+    private function token(string $kind, string $value): string
+    {
+        return $this->masker->mask($kind, $kind === 'email' ? mb_strtolower($value, 'UTF-8') : $value);
+    }
+
+    /** @return array{0: string, 1: string}|null the detector id and normalized value, when one detector confirms all of it */
+    private function wholeValue(string $value): ?array
+    {
+        $value = trim($value);
+        if ($value === '' || \strlen($value) > 64) {
+            return null;
+        }
+
+        $digits = \strlen($value) - \strlen(preg_replace('/\d+/', '', $value) ?? $value);
+        foreach ($this->byDigits[min($digits, \count($this->byDigits) - 1)] as [$detector]) {
+            $needs = $detector->needs();
+            if ($needs !== null && ! str_contains($value, $needs)) {
+                continue;
+            }
+            foreach (Matcher::all($detector->pattern(), $value) as [$candidate, $start]) {
+                if ($start === 0 && \strlen($candidate) === \strlen($value) && $detector->valid($normalized = $detector->normalize($candidate))) {
+                    return [$detector->id(), $normalized];
+                }
+            }
+        }
+
+        return null;
     }
 
     private function apply(Detector $detector, string $text, ?string $label): string
@@ -223,7 +292,7 @@ final class Redactor
                 continue;
             }
 
-            $out .= substr($text, $done, $start - $done).$this->masker->mask($detector->id(), $normalized);
+            $out .= substr($text, $done, $start - $done).$this->token($detector->id(), $normalized);
             $done = $start + \strlen($candidate);
         }
 

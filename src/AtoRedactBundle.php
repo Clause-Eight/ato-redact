@@ -54,7 +54,7 @@ final class AtoRedactBundle extends AbstractBundle
                 ->arrayNode('key_categories')
                     ->info('Data categories masked by key name. Special categories (GDPR Art. 9) are always masked.')
                     ->enumPrototype()
-                        ->values(['name', 'contact', 'address', 'government-identifier', 'financial', 'birth-date', 'location', 'online-identifier', 'demographic', 'special-category'])
+                        ->values(['name', 'contact', 'address', 'government-identifier', 'financial', 'birth-date', 'location', 'online-identifier', 'demographic', 'special-category', 'secret'])
                     ->end()
                     ->defaultValue(Redactor::DEFAULT_KEY_CATEGORIES)
                 ->end()

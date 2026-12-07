@@ -91,7 +91,7 @@ final class RedactorTest extends TestCase
         self::assertSame('test card 4242 4242 4242 4242 and [card]', Redactor::default()->redactString("test card 4242 4242 4242 4242 and {$card}"));
         self::assertSame('Steuer-ID [de-tax-id]', (new Redactor())->redactString('Steuer-ID 86095742719'));
         self::assertSame('Steuer-ID 86095742719', Redactor::default()->redactString('Steuer-ID 86095742719'));
-        self::assertSame('[financial]', Redactor::default()->redact('4242424242424242', 'card_number'));
+        self::assertSame('[card]', Redactor::default()->redact('4242424242424242', 'card_number'));
     }
 
     public function testMasksContextByKeyNameInAnyLanguage(): void
@@ -111,7 +111,7 @@ final class RedactorTest extends TestCase
             'firstName' => '[name]',
             'prenume' => '[name]',
             'data_nasterii' => '[birth-date]',
-            'telefon' => '[contact]',
+            'telefon' => '[eu-phone]',
             'diagnosis' => '[health]',
             'status' => 'failed',
             'orderId' => 42,
@@ -214,5 +214,33 @@ final class RedactorTest extends TestCase
         $text = 'GET /health 200 in 3 ms';
 
         self::assertSame($text, Redactor::default()->redactString($text));
+    }
+
+    public function testMasksTruncatedTraceArgumentsThatMayHoldAValue(): void
+    {
+        $trace = "#0 /app/src/Client.php(12): Client->authorize('4271590271465...', 'someone@mail-sy...', 'payment.created...', 42)\n#1 {main}";
+
+        self::assertSame(
+            "#0 /app/src/Client.php(12): Client->authorize('[trace-argument]', '[trace-argument]', 'payment.created...', 42)\n#1 {main}",
+            Redactor::default()->redactString($trace),
+        );
+    }
+
+    public function testWeakIdentifiersUnderAnIdKeyNeedTheirKeyword(): void
+    {
+        $egn = Synthetic::valid('bg-egn');
+
+        self::assertSame(['payoutId' => $egn, 'egn' => '[bg-egn]'], Redactor::default()->redactArray(['payoutId' => $egn, 'egn' => $egn]));
+    }
+
+    public function testAValueMaskedByKeyGetsTheSameTokenAsInText(): void
+    {
+        $redactor = new Redactor(keys: \ClauseEight\AtoRedact\KeyDictionary::default(), masker: new Masker('k'));
+        $email = Synthetic::valid('email');
+
+        $byKey = $redactor->redactArray(['email' => strtoupper($email)])['email'];
+
+        self::assertStringStartsWith('[email:', $byKey);
+        self::assertSame("sent to {$byKey}", $redactor->redactString("sent to {$email}"));
     }
 }
