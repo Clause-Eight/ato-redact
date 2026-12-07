@@ -9,6 +9,7 @@ use ClauseEight\AtoRedact\KeyDictionary;
 use ClauseEight\AtoRedact\Masker;
 use ClauseEight\AtoRedact\Monolog\RedactProcessor;
 use ClauseEight\AtoRedact\Redactor;
+use ClauseEight\AtoRedact\Samples;
 use Illuminate\Log\LogManager;
 use Illuminate\Support\ServiceProvider;
 
@@ -38,6 +39,7 @@ final class AtoRedactServiceProvider extends ServiceProvider
                 $config['key_categories'],
                 $config['keep_keys'],
                 $config['max_length'],
+                ($config['keep_samples'] ?? true) ? Samples::default() : null,
             );
         });
 

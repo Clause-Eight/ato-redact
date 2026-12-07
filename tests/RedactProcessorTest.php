@@ -64,16 +64,18 @@ final class RedactProcessorTest extends TestCase
 
             public function valid(string $normalized): bool
             {
-                throw new \RuntimeException('bug');
+                throw new \RuntimeException("cannot check {$normalized} for someone@mail.eu");
             }
         };
         $processor = new RedactProcessor(new Redactor([$broken]));
-        $record = new LogRecord(new \DateTimeImmutable(), 'app', Level::Info, 'x', ['a' => 'b']);
+        $record = new LogRecord(new \DateTimeImmutable(), 'app', Level::Info, 'x', ['a' => 'b'], ['ip' => '10.0.0.1']);
 
         $result = $processor($record);
 
         self::assertSame('[ato-redact: record dropped, redaction failed]', $result->message);
-        self::assertSame([], $result->context);
+        self::assertSame(['ato_redact_error' => 'detector broken: RuntimeException at RedactProcessorTest.php:'], array_map(static fn ($e) => preg_replace('/\d+$/', '', $e), $result->context));
+        self::assertSame([], $result->extra);
+        self::assertStringNotContainsString('someone@mail.eu', json_encode($result->toArray()));
     }
 
     public function testFailsClosedWhenAPatternHitsThePcreBacktrackLimit(): void
@@ -107,5 +109,6 @@ final class RedactProcessorTest extends TestCase
         }
 
         self::assertSame('[ato-redact: record dropped, redaction failed]', $result->message);
+        self::assertSame(['ato_redact_error' => 'detector catastrophic: pattern /(a+)+$/ failed: Backtrack limit exhausted'], $result->context);
     }
 }

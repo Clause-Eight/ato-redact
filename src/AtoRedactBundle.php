@@ -63,6 +63,10 @@ final class AtoRedactBundle extends AbstractBundle
                     ->scalarPrototype()->end()
                 ->end()
                 ->integerNode('max_length')->min(1024)->defaultValue(65536)->end()
+                ->booleanNode('keep_samples')
+                    ->info('Leave published sample values (test card numbers, specimen documents) unmasked.')
+                    ->defaultTrue()
+                ->end()
             ->end()
             ->validate()
                 ->ifTrue(static fn (array $config) => $config['detectors'] !== null && $config['countries'] !== null)
@@ -70,7 +74,7 @@ final class AtoRedactBundle extends AbstractBundle
             ->end();
     }
 
-    /** @param array{enabled: bool, token_key: ?string, detectors: list<string>|null, countries: list<string>|null, key_categories: list<string>, keep_keys: list<string>, max_length: int} $config */
+    /** @param array{enabled: bool, token_key: ?string, detectors: list<string>|null, countries: list<string>|null, key_categories: list<string>, keep_keys: list<string>, max_length: int, keep_samples: bool} $config */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         $builder->registerForAutoconfiguration(Detector::class)->addTag(self::DETECTOR_TAG);
@@ -83,6 +87,9 @@ final class AtoRedactBundle extends AbstractBundle
 
         $services->set('ato_redact.key_dictionary', KeyDictionary::class)
             ->factory([KeyDictionary::class, 'default']);
+
+        $services->set('ato_redact.samples', Samples::class)
+            ->factory([Samples::class, 'default']);
 
         $services->set('ato_redact.masker', Masker::class)
             ->args([$config['token_key']]);
@@ -99,6 +106,7 @@ final class AtoRedactBundle extends AbstractBundle
                 $config['key_categories'],
                 $config['keep_keys'],
                 $config['max_length'],
+                $config['keep_samples'] ? service('ato_redact.samples') : null,
             ]);
         $services->alias(Redactor::class, 'ato_redact.redactor');
 

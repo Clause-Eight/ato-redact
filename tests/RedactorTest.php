@@ -84,6 +84,16 @@ final class RedactorTest extends TestCase
         self::assertSame('[hu-taj]', Redactor::default()->redactString($taj, 'taj_szam'));
     }
 
+    public function testLeavesPublishedSampleValuesAlone(): void
+    {
+        $card = Synthetic::valid('card');
+
+        self::assertSame('test card 4242 4242 4242 4242 and [card]', Redactor::default()->redactString("test card 4242 4242 4242 4242 and {$card}"));
+        self::assertSame('Steuer-ID [de-tax-id]', (new Redactor())->redactString('Steuer-ID 86095742719'));
+        self::assertSame('Steuer-ID 86095742719', Redactor::default()->redactString('Steuer-ID 86095742719'));
+        self::assertSame('[financial]', Redactor::default()->redact('4242424242424242', 'card_number'));
+    }
+
     public function testMasksContextByKeyNameInAnyLanguage(): void
     {
         $redacted = Redactor::default()->redactArray([

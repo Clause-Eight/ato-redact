@@ -77,6 +77,22 @@ final class BundleTest extends TestCase
         self::assertStringContainsString('no account for [email]', $log);
     }
 
+    public function testPublishedSamplesAreKeptUnlessConfigured(): void
+    {
+        UrlProcessor::$url = '/';
+
+        foreach ([[], ['keep_samples' => false]] as $config) {
+            $kernel = new TestKernel($this->logFile, $config);
+            $kernel->boot();
+            $kernel->getContainer()->get('test.service_container')->get('monolog.logger')->info('paid with 4242424242424242');
+            $kernel->shutdown();
+        }
+
+        $log = file_get_contents($this->logFile);
+        self::assertStringContainsString('"message":"paid with 4242424242424242"', $log);
+        self::assertStringContainsString('"message":"paid with [card]"', $log);
+    }
+
     public function testRunsTheDetectorsOfTheConfiguredCountries(): void
     {
         $cnp = Synthetic::valid('ro-cnp');
