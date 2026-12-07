@@ -6,17 +6,24 @@ namespace ClauseEight\AtoRedact\Detector;
 
 final class Detectors
 {
-    /** @return array<string, class-string<Detector>> */
+    /**
+     * In the order they run: containers that hold other values first (tokens, MRZ, URLs, cookies), then the
+     * identifiers with their own check digit, then the broad ones that would claim a national number first.
+     *
+     * @return array<string, class-string<Detector>>
+     */
     public static function available(): array
     {
         return [
             'email' => Email::class,
             'iban' => Iban::class,
             'card' => Card::class,
-            'ro-cnp' => RoCnp::class,
+            'at-social-insurance' => AtSocialInsurance::class,
+            'at-tax-number' => AtTaxNumber::class,
             'bg-egn' => BgEgn::class,
-            'hu-tax-id' => HuTaxId::class,
             'hu-taj' => HuTaj::class,
+            'hu-tax-id' => HuTaxId::class,
+            'ro-cnp' => RoCnp::class,
         ];
     }
 
