@@ -18,6 +18,14 @@ final class Matcher
     /** @return list<array{0: string, 1: int}> non-overlapping matches and their byte offsets */
     public static function all(string $pattern, string $text): array
     {
+        $any = preg_match($pattern, $text);
+        if ($any === false) {
+            throw new \RuntimeException(\sprintf('Pattern %s failed: %s.', $pattern, preg_last_error_msg()));
+        }
+        if ($any === 0) {
+            return [];
+        }
+
         $found = [];
         foreach (self::alternatives($pattern) as $alternative) {
             if (preg_match_all($alternative, $text, $matches, \PREG_OFFSET_CAPTURE)) {
