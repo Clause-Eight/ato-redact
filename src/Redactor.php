@@ -190,6 +190,15 @@ final class Redactor
 
     private function apply(Detector $detector, string $text, ?string $label): string
     {
+        try {
+            return $this->mask($detector, $text, $label);
+        } catch (\Throwable $e) {
+            throw RedactionFailed::inDetector($detector->id(), $e);
+        }
+    }
+
+    private function mask(Detector $detector, string $text, ?string $label): string
+    {
         $matches = Matcher::all($detector->pattern(), $text);
         if ($matches === []) {
             return $text;

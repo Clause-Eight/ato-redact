@@ -20,7 +20,7 @@ final class Matcher
     {
         $any = preg_match($pattern, $text);
         if ($any === false) {
-            throw new \RuntimeException(\sprintf('Pattern %s failed: %s.', $pattern, preg_last_error_msg()));
+            throw PatternFailed::last($pattern);
         }
         if ($any === 0) {
             return [];
@@ -31,7 +31,7 @@ final class Matcher
             $count = preg_match_all($alternative, $text, $matches, \PREG_OFFSET_CAPTURE);
             if ($count === false) {
                 // Never treat a failed match as "nothing found": the caller drops the record instead.
-                throw new \RuntimeException(\sprintf('Pattern %s failed: %s.', $alternative, preg_last_error_msg()));
+                throw PatternFailed::last($alternative);
             }
             if ($count > 0) {
                 foreach ($matches[0] as [$match, $offset]) {
