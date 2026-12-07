@@ -63,6 +63,9 @@ final class Detectors
             'lv-personal-code' => LvPersonalCode::class,
             'lv-personal-code-new' => LvPersonalCodeNew::class,
             'mt-id-card' => MtIdCard::class,
+            'nl-bsn' => NlBsn::class,
+            'nl-id-card' => NlIdCard::class,
+            'nl-onderwijsnummer' => NlOnderwijsnummer::class,
             'ro-cnp' => RoCnp::class,
         ];
     }
