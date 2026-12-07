@@ -78,6 +78,8 @@ final class Detectors
             'ro-cnp' => RoCnp::class,
             'ro-id-card' => RoIdCard::class,
             'se-personnummer' => SePersonnummer::class,
+            'si-emso' => SiEmso::class,
+            'si-tax-number' => SiTaxNumber::class,
         ];
     }
 
