@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ClauseEight\AtoRedact\Tests\Symfony;
 
+use ClauseEight\AtoRedact\Tests\Fixtures\CustomerIdDetector;
 use ClauseEight\AtoRedact\Tests\Synthetic;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -74,6 +75,19 @@ final class BundleTest extends TestCase
         self::assertStringContainsString('"url":"/account?email=[email]"', $log);
         self::assertStringContainsString('"channel":"payments"', $log);
         self::assertStringContainsString('no account for [email]', $log);
+    }
+
+    public function testAutoconfiguresCustomDetectors(): void
+    {
+        UrlProcessor::$url = '/';
+
+        $kernel = new TestKernel($this->logFile);
+        $kernel->boot();
+        $kernel->getContainer()->get('test.service_container')->get('monolog.logger')
+            ->info('Refund for '.CustomerIdDetector::VALID.', not '.CustomerIdDetector::INVALID);
+        $kernel->shutdown();
+
+        self::assertStringContainsString('"message":"Refund for [acme-customer-id], not '.CustomerIdDetector::INVALID.'"', file_get_contents($this->logFile));
     }
 
     public function testTokenKeyAndDisabling(): void

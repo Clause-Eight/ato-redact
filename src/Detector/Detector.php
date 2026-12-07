@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace ClauseEight\AtoRedact\Detector;
 
 /**
- * One kind of identifier, ported from the ATO detector of the same id and tested against ATO's verdicts.
+ * One kind of identifier. The built-in ones are ports of the ATO detectors of the same id, tested against ATO's
+ * verdicts; apps add their own by implementing this interface, usually through AbstractDetector.
+ *
+ * @api
  */
 interface Detector
 {

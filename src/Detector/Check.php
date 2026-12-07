@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace ClauseEight\AtoRedact\Detector;
 
-/** @internal */
+/**
+ * Check-digit and date helpers for detectors.
+ *
+ * @api
+ */
 final class Check
 {
     public static function digitsOnly(string $s): string
