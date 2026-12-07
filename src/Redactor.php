@@ -32,6 +32,14 @@ final class Redactor
     /** @var list<Detector> */
     private readonly array $detectors;
 
+    /**
+     * Detectors worth running on a string, by its digit count (the last entry for any count above), with the literal
+     * the string must contain and, for those that need a keyword, the keywords without separators.
+     *
+     * @var list<list<array{Detector, ?string, ?list<string>}>>
+     */
+    private readonly array $byDigits;
+
     /** @var array<string, true> */
     private readonly array $keyCategories;
 
@@ -54,6 +62,7 @@ final class Redactor
         private readonly int $maxLength = 65536,
     ) {
         $this->detectors = $detectors ?? Detectors::create();
+        $this->byDigits = self::byDigits($this->detectors);
         $this->keyCategories = array_fill_keys([...$keyCategories, 'special-category'], true);
         $this->keepKeys = array_fill_keys(array_map('strtolower', $keepKeys), true);
     }
@@ -118,12 +127,15 @@ final class Redactor
         }
 
         $digits = \strlen($text) - \strlen(preg_replace('/\d+/', '', $text) ?? $text);
-        $active = array_filter(
-            $this->detectors,
-            static fn (Detector $d) => $digits >= $d->minDigits() && ($d->needs() === null || str_contains($text, $d->needs())),
-        );
-
-        foreach ($active as $detector) {
+        $squashed = null;
+        foreach ($this->byDigits[min($digits, \count($this->byDigits) - 1)] as [$detector, $needs, $keywords]) {
+            if ($needs !== null && ! str_contains($text, $needs)) {
+                continue;
+            }
+            // A detector that needs its keyword cannot mask anything in a string that does not contain one.
+            if ($keywords !== null && ! self::containsAny($squashed ??= self::squash(($label ?? '').' '.$text), $keywords)) {
+                continue;
+            }
             $text = $this->apply($detector, $text, $label);
         }
 
@@ -225,7 +237,9 @@ final class Redactor
             return true;
         }
 
-        $before = ($label ?? '').' '.substr($text, max(0, $start - self::KEYWORD_REACH), min($start, self::KEYWORD_REACH));
+        // The keyword may end up to KEYWORD_REACH bytes before the value, so the window also holds the longest one.
+        $reach = self::KEYWORD_REACH + max([0, ...array_map('strlen', $detector->keywords())]);
+        $before = ($label ?? '').' '.substr($text, max(0, $start - $reach), min($start, $reach));
         $keyword = self::containsWord($before, $detector->keywords());
 
         return match ($detector->policy()) {
@@ -234,14 +248,56 @@ final class Redactor
         };
     }
 
+    /**
+     * @param list<Detector> $detectors
+     *
+     * @return list<list<array{Detector, ?string, ?list<string>}>>
+     */
+    private static function byDigits(array $detectors): array
+    {
+        $entries = array_map(static fn (Detector $d) => [
+            $d->minDigits(),
+            [$d, $d->needs(), $d->policy() === Policy::WithKeyword ? array_map(self::squash(...), $d->keywords()) : null],
+        ], $detectors);
+        $most = max([0, ...array_column($entries, 0)]);
+
+        $byDigits = [];
+        for ($digits = 0; $digits <= $most; ++$digits) {
+            $byDigits[] = array_values(array_column(array_filter($entries, static fn ($e) => $e[0] <= $digits), 1));
+        }
+
+        return $byDigits;
+    }
+
+    /** Lower case without separators: a cheap test that a string may hold a keyword, before the exact one. */
+    private static function squash(string $text): string
+    {
+        if (! preg_match('/[\x80-\xff]/', $text)) {
+            return strtolower(preg_replace('/[^A-Za-z0-9]+/', '', $text) ?? $text);
+        }
+
+        return mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', mb_scrub($text, 'UTF-8')) ?? '', 'UTF-8');
+    }
+
+    /** @param list<string> $needles */
+    private static function containsAny(string $haystack, array $needles): bool
+    {
+        foreach ($needles as $needle) {
+            if (str_contains($haystack, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** @param list<string> $words */
     private static function containsWord(string $haystack, array $words): bool
     {
         $haystack = ' '.mb_strtolower(preg_replace('/[^\p{L}\p{N}]+|(?<=\p{Ll})(?=\p{Lu})/u', ' ', mb_scrub($haystack, 'UTF-8')) ?? '', 'UTF-8').' ';
         foreach ($words as $word) {
-            if (str_contains($haystack, ' '.str_replace(['_', '-'], ' ', $word).' ')
-                || str_contains($haystack, ' '.str_replace(['_', '-'], ' ', $word).'id ')
-                || str_contains($haystack, ' '.str_replace(['_', '-'], ' ', $word).'no ')) {
+            $word = ' '.trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', $word) ?? $word);
+            if (str_contains($haystack, $word.' ') || str_contains($haystack, $word.'id ') || str_contains($haystack, $word.'no ')) {
                 return true;
             }
         }

@@ -26,24 +26,28 @@ $logger->error('Import failed', ['exception' => $e, 'row' => "Pop, Ana, {$cnp}"]
 - **Values under personal keys.** A context or extra key whose name says it holds personal data is masked whatever its
   value, in all 24 EU languages (`email`, `firstName`, `telefon`, `data_nasterii`, `adóazonosító`). Special categories
   of GDPR Art. 9 (`diagnosis`, `religion`) are always masked. The dictionary is ATO's.
-- **Values in any text.** Messages, strings in context and extra, exception messages and their previous exceptions:
+- **Values in any text.** Messages, strings in context and extra, exception messages and their previous exceptions.
+  76 detectors, each a port of ATO's, mask a value only when its own check passes:
 
-  | Detector | Masked when |
-  |---|---|
-  | `email` | any address outside documentation and test domains |
-  | `iban` | country length, national layout and mod-97 check pass |
-  | `card` | brand prefix, length and Luhn check pass |
-  | `ro-cnp` | birth date, county and check digit pass |
-  | `bg-egn` | birth date and check digit pass, unless a word such as *order* or *timestamp* labels it |
-  | `hu-tax-id` | birth-date part and check digit pass, unless a reference word labels it |
-  | `hu-taj` | check digit passes and *TAJ* or a similar keyword labels it |
+  - **Everywhere:** email addresses, IBANs, payment cards, phone numbers, EU VAT numbers, passport numbers, the
+    machine-readable zone of passports and ID cards, IMEI and SIM numbers, JWTs that carry personal claims, LinkedIn
+    profile URLs, what3words addresses, Google Analytics and Meta Pixel cookie IDs.
+  - **National numbers of 26 countries:** personal and tax numbers, social security and health insurance numbers,
+    ID card numbers and national bank account formats: AT, BE, BG, CY, CZ/SK, DE, EE, ES, FI, FR, GR, HR, HU, IE, IT,
+    LT, LU, LV, MT, NL, PL, PT, RO, SE, SI.
+
+  Each detector follows one of three rules. Most numbers with a strong check (a CNP, a PESEL, a Steuer-ID) are masked
+  unless a word such as *order* or *timestamp* labels them. Numbers whose check passes for many random numbers (a
+  Dutch BSN, a Greek AFM: about one in ten nine-digit numbers) and ID card numbers without any check are masked only
+  next to their keyword, such as *BSN* or *passport no*, or under a key with that name. Formats that cannot be
+  anything else (an IBAN, an email address, an MRZ) are always masked. `Detectors::available()` lists them all.
 
 - **JSON logged as a string**, such as a request or response body, is masked key by key like context.
 - **Exceptions** are copied with a masked message and call arguments removed from the trace. The original exception
   is not changed.
 
-Names, street addresses and phone numbers in free text are not detected: they have no check digit. Put them under
-named keys, which are masked.
+Names and street addresses in free text are not detected: they have no check digit. Put them under named keys, which
+are masked.
 
 ## Symfony configuration
 
@@ -53,8 +57,8 @@ Optional, in `config/packages/ato_redact.yaml`:
 ato_redact:
     # Keyed-hash tokens ([email:3f9a1c0b]) let you follow one person across records without seeing the value.
     token_key: '%env(default::ATO_REDACT_KEY)%'
-    # Unset runs every detector, built-in and custom; a list runs exactly those.
-    detectors: [email, iban, card, ro-cnp, bg-egn, hu-tax-id, hu-taj]
+    # Unset runs every detector, built-in and custom; a list runs exactly those. A shorter list is faster.
+    detectors: [email, iban, card, eu-phone, ro-cnp, ro-id-card, bg-egn, hu-tax-id, hu-taj]
     # Also available: location, online-identifier, demographic.
     key_categories: [name, contact, address, government-identifier, financial, birth-date, special-category]
     keep_keys: [email_template]
@@ -118,9 +122,9 @@ $logger->pushProcessor(new WebProcessor());
 
 - **Fails closed.** If masking throws, the record is written as `[ato-redact: record dropped, redaction failed]` with
   empty context, never unmasked.
-- **Cost.** About 4 µs for a short record and 8 µs for a typical one with context on PHP 8.4; a 3.6 KB body full of
-  numbers takes about 85 µs (`php bench/records.php`).
-- **Same answers as ATO.** The detectors are ports of ATO's. Tests check them against ATO's own verdicts on 7,000
+- **Cost.** About 9 µs for a short record and 30 µs for a typical one with context on PHP 8.5; a 3.6 KB body full of
+  numbers takes about 0.3 ms (`php bench/records.php`). Listing only the detectors you need makes it faster.
+- **Same answers as ATO.** The detectors are ports of ATO's. Tests check them against ATO's own verdicts on 15,200
   synthetic values and 11,533 field names (`bin/refresh-ato-data`).
 - **Processors on handlers** run after this one. If one adds personal data, push this processor on that handler too.
 - **Tokens with a key are pseudonymous, not anonymous** (GDPR Art. 4(5)): keep the key secret and rotate it.

@@ -6,6 +6,8 @@ namespace ClauseEight\AtoRedact\Tests;
 
 use ClauseEight\AtoRedact\KeyDictionary;
 use ClauseEight\AtoRedact\Masker;
+use ClauseEight\AtoRedact\Detector\Detectors;
+use ClauseEight\AtoRedact\Detector\Policy;
 use ClauseEight\AtoRedact\Redactor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -13,19 +15,24 @@ use PHPUnit\Framework\TestCase;
 final class RedactorTest extends TestCase
 {
     /** @return iterable<string, array{string}> */
-    public static function alwaysMasked(): iterable
+    public static function detectors(): iterable
     {
-        foreach (['email', 'iban', 'card', 'ro-cnp'] as $detector) {
+        foreach (array_keys(Detectors::available()) as $detector) {
             yield $detector => [$detector];
         }
     }
 
-    #[DataProvider('alwaysMasked')]
+    #[DataProvider('detectors')]
     public function testMasksAValidValueInText(string $detector): void
     {
+        $d = Detectors::create([$detector])[0];
+        $label = $d->policy() === Policy::WithKeyword ? $d->keywords()[0].': ' : '';
         $value = Synthetic::valid($detector);
 
-        self::assertSame("refund to [{$detector}] failed", Redactor::default()->redactString("refund to {$value} failed"));
+        // Lithuanian and Estonian personal codes share their layout and check digit: the Estonian detector runs first.
+        $name = $detector === 'lt-asmens-kodas' ? 'ee-isikukood' : $detector;
+
+        self::assertSame("refund to {$label}[{$name}] failed", Redactor::default()->redactString("refund to {$label}{$value} failed"));
     }
 
     public function testLeavesAValueThatFailsItsCheck(): void
