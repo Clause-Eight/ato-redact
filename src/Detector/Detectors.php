@@ -41,6 +41,8 @@ final class Detectors
             'es-dni' => EsDni::class,
             'es-nie' => EsNie::class,
             'es-nss' => EsNss::class,
+            'fi-hetu' => FiHetu::class,
+            'fi-veronumero' => FiVeronumero::class,
             'hu-taj' => HuTaj::class,
             'hu-tax-id' => HuTaxId::class,
             'ro-cnp' => RoCnp::class,
