@@ -225,7 +225,9 @@ final class Redactor
             return true;
         }
 
-        $before = ($label ?? '').' '.substr($text, max(0, $start - self::KEYWORD_REACH), min($start, self::KEYWORD_REACH));
+        // The keyword may end up to KEYWORD_REACH bytes before the value, so the window also holds the longest one.
+        $reach = self::KEYWORD_REACH + max([0, ...array_map('strlen', $detector->keywords())]);
+        $before = ($label ?? '').' '.substr($text, max(0, $start - $reach), min($start, $reach));
         $keyword = self::containsWord($before, $detector->keywords());
 
         return match ($detector->policy()) {
@@ -239,9 +241,8 @@ final class Redactor
     {
         $haystack = ' '.mb_strtolower(preg_replace('/[^\p{L}\p{N}]+|(?<=\p{Ll})(?=\p{Lu})/u', ' ', mb_scrub($haystack, 'UTF-8')) ?? '', 'UTF-8').' ';
         foreach ($words as $word) {
-            if (str_contains($haystack, ' '.str_replace(['_', '-'], ' ', $word).' ')
-                || str_contains($haystack, ' '.str_replace(['_', '-'], ' ', $word).'id ')
-                || str_contains($haystack, ' '.str_replace(['_', '-'], ' ', $word).'no ')) {
+            $word = ' '.trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', $word) ?? $word);
+            if (str_contains($haystack, $word.' ') || str_contains($haystack, $word.'id ') || str_contains($haystack, $word.'no ')) {
                 return true;
             }
         }
