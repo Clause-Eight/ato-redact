@@ -60,6 +60,8 @@ final class Detectors
             'it-fiscal-code' => ItFiscalCode::class,
             'lt-asmens-kodas' => LtAsmensKodas::class,
             'lu-national-id' => LuNationalId::class,
+            'lv-personal-code' => LvPersonalCode::class,
+            'lv-personal-code-new' => LvPersonalCodeNew::class,
             'ro-cnp' => RoCnp::class,
         ];
     }
