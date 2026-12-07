@@ -74,7 +74,9 @@ final class Detectors
             'pt-citizen-card' => PtCitizenCard::class,
             'pt-nif' => PtNif::class,
             'pt-niss' => PtNiss::class,
+            'ro-cei' => RoCei::class,
             'ro-cnp' => RoCnp::class,
+            'ro-id-card' => RoIdCard::class,
         ];
     }
 
