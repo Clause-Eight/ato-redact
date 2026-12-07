@@ -40,7 +40,7 @@ $logger->error('Import failed', ['exception' => $e, 'row' => "Pop, Ana, {$cnp}"]
   unless a word such as *order* or *timestamp* labels them. Numbers whose check passes for many random numbers (a
   Dutch BSN, a Greek AFM: about one in ten nine-digit numbers) and ID card numbers without any check are masked only
   next to their keyword, such as *BSN* or *passport no*, or under a key with that name. Formats that cannot be
-  anything else (an IBAN, an email address, an MRZ) are always masked. `Detectors::available()` lists them all.
+  anything else (an IBAN, an email address, an MRZ) are always masked. [docs/detectors.md](docs/detectors.md) lists every detector with its check, rule and keywords.
 
 - **JSON logged as a string**, such as a request or response body, is masked key by key like context.
 - **Exceptions** are copied with a masked message and call arguments removed from the trace. The original exception
