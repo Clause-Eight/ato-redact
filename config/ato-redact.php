@@ -22,7 +22,7 @@ return [
     // Packages can tag theirs with AtoRedactServiceProvider::DETECTOR_TAG instead.
     'custom_detectors' => [],
 
-    // Data categories masked by key name. Special categories (GDPR Art. 9) are always masked.
+    // Data categories masked by key name, and "secret" for passwords, tokens and card codes. Special categories (GDPR Art. 9) are always masked.
     // Also available: location, online-identifier, demographic.
     'key_categories' => Redactor::DEFAULT_KEY_CATEGORIES,
 

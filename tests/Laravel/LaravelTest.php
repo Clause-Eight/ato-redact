@@ -80,9 +80,9 @@ final class LaravelTest extends TestCase
         $log = file_get_contents($this->logFile);
         self::assertStringNotContainsString($email, $log);
         self::assertStringNotContainsString($cnp, $log);
-        self::assertStringContainsString('"email":"[contact]"', $log);
+        self::assertStringContainsString('"email":"[email]"', $log);
         self::assertStringContainsString('"url":"/account?email=[email]"', $log);
-        self::assertStringContainsString('"customer_email":"[contact]"', $log);
+        self::assertStringContainsString('"customer_email":"[email]"', $log);
         self::assertStringContainsString('Refund to [ro-cnp] failed', $log);
         self::assertSame(2, substr_count($log, "\n"));
     }
@@ -115,7 +115,7 @@ final class LaravelTest extends TestCase
 
         $log = file_get_contents($this->logFile);
         self::assertStringNotContainsString($email, $log);
-        self::assertStringContainsString('"customer_email":"[contact]"', $log);
+        self::assertStringContainsString('"customer_email":"[email]"', $log);
     }
 
     #[DefineEnvironment('countriesFromEnvironment')]
