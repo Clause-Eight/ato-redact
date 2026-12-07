@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ClauseEight\AtoRedact\Tests\Laravel;
 
+use ClauseEight\AtoRedact\Detector\Detectors;
 use ClauseEight\AtoRedact\Laravel\AtoRedactServiceProvider;
 use ClauseEight\AtoRedact\Laravel\RedactTap;
 use ClauseEight\AtoRedact\Tests\Symfony\UrlProcessor;
@@ -37,6 +38,11 @@ final class LaravelTest extends TestCase
             'formatter' => JsonFormatter::class,
             'processors' => [UrlProcessor::class],
         ]);
+    }
+
+    protected function countriesFromEnvironment($app): void
+    {
+        $app['config']->set('ato-redact.countries', 'ro, bg');
     }
 
     protected function disable($app): void
@@ -99,6 +105,16 @@ final class LaravelTest extends TestCase
         $log = file_get_contents($this->logFile);
         self::assertStringNotContainsString($email, $log);
         self::assertStringContainsString('"customer_email":"[contact]"', $log);
+    }
+
+    #[DefineEnvironment('countriesFromEnvironment')]
+    public function testCountriesCanComeFromAnEnvironmentList(): void
+    {
+        $ids = array_map(static fn ($d) => $d->id(), Detectors::create(countries: ['RO', 'BG']));
+        $redactor = $this->app->make(\ClauseEight\AtoRedact\Redactor::class);
+        $detectors = (new \ReflectionProperty($redactor, 'detectors'))->getValue($redactor);
+
+        self::assertSame($ids, array_map(static fn ($d) => $d->id(), $detectors));
     }
 
     #[DefineEnvironment('disable')]

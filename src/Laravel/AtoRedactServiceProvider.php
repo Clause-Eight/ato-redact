@@ -25,7 +25,7 @@ final class AtoRedactServiceProvider extends ServiceProvider
             $config = $app['config']['ato-redact'];
 
             return new Redactor(
-                Detectors::create($config['detectors']),
+                Detectors::create($config['detectors'], [], self::countries($config['countries'] ?? null)),
                 KeyDictionary::default(),
                 new Masker($config['token_key'] ?: null),
                 $config['key_categories'],
@@ -59,5 +59,19 @@ final class AtoRedactServiceProvider extends ServiceProvider
                 $tap($logger);
             }
         }
+    }
+
+    /**
+     * @param list<string>|string|null $countries a list, or comma-separated as from an environment variable
+     *
+     * @return list<string>|null
+     */
+    private static function countries(array|string|null $countries): ?array
+    {
+        if (\is_string($countries)) {
+            $countries = array_values(array_filter(array_map('trim', explode(',', $countries)), 'strlen'));
+        }
+
+        return $countries === [] ? null : $countries;
     }
 }

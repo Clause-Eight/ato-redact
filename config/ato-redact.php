@@ -14,6 +14,10 @@ return [
     // Ids: ClauseEight\AtoRedact\Detector\Detectors::available().
     'detectors' => null,
 
+    // Instead of detectors: the national detectors of these countries and every detector that is not national, such as
+    // ['RO', 'BG', 'HU'] or ATO_REDACT_COUNTRIES=RO,BG,HU. Null runs all countries.
+    'countries' => env('ATO_REDACT_COUNTRIES'),
+
     // Data categories masked by key name. Special categories (GDPR Art. 9) are always masked.
     // Also available: location, online-identifier, demographic.
     'key_categories' => Redactor::DEFAULT_KEY_CATEGORIES,

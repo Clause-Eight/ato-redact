@@ -77,6 +77,31 @@ final class BundleTest extends TestCase
         self::assertStringContainsString('no account for [email]', $log);
     }
 
+    public function testRunsTheDetectorsOfTheConfiguredCountries(): void
+    {
+        $cnp = Synthetic::valid('ro-cnp');
+        UrlProcessor::$url = '/';
+
+        $kernel = new TestKernel($this->logFile, ['countries' => ['RO']]);
+        $kernel->boot();
+        $redactor = $kernel->getContainer()->get('test.service_container')->get('ato_redact.redactor');
+        $detectors = (new \ReflectionProperty($redactor, 'detectors'))->getValue($redactor);
+        $kernel->getContainer()->get('test.service_container')->get('monolog.logger')->info("cnp {$cnp}");
+        $kernel->shutdown();
+
+        $ids = array_map(static fn ($d) => $d->id(), $detectors);
+        self::assertContains('ro-cnp', $ids);
+        self::assertNotContains('pl-pesel', $ids);
+        self::assertStringContainsString('"message":"cnp [ro-cnp]"', file_get_contents($this->logFile));
+    }
+
+    public function testRejectsDetectorsAndCountriesTogether(): void
+    {
+        $this->expectExceptionMessage('Set either detectors or countries, not both.');
+
+        (new TestKernel($this->logFile, ['detectors' => ['email'], 'countries' => ['RO']]))->boot();
+    }
+
     public function testAutoconfiguresCustomDetectors(): void
     {
         UrlProcessor::$url = '/';
