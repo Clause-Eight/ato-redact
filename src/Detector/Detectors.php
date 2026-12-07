@@ -49,6 +49,8 @@ final class Detectors
             'gr-afm' => GrAfm::class,
             'gr-amka' => GrAmka::class,
             'gr-id-card' => GrIdCard::class,
+            'hr-mbo' => HrMbo::class,
+            'hr-oib' => HrOib::class,
             'hu-taj' => HuTaj::class,
             'hu-tax-id' => HuTaxId::class,
             'ro-cnp' => RoCnp::class,
