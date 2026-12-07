@@ -23,6 +23,8 @@ final class Detectors
             'be-id-card' => BeIdCard::class,
             'be-national-register' => BeNationalRegister::class,
             'bg-egn' => BgEgn::class,
+            'bg-id-card' => BgIdCard::class,
+            'bg-lnch' => BgLnch::class,
             'hu-taj' => HuTaj::class,
             'hu-tax-id' => HuTaxId::class,
             'ro-cnp' => RoCnp::class,
