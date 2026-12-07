@@ -124,6 +124,9 @@ $logger->pushProcessor(new WebProcessor());
   only `ato_redact_error` in its context, never unmasked. That field says which detector failed and how (`detector
   ro-cnp: pattern ... failed: Backtrack limit exhausted`, or an exception class and line) without any of the record's
   text, so you can alert on it.
+- **Published test values stay readable.** Test card numbers such as `4242 4242 4242 4242`, specimen passports and
+  the worked examples of the specifications are nobody's data and are left unmasked in text (`keep_samples: false`
+  masks them too). Under a personal key they are masked like anything else.
 - **Cost.** About 9 µs for a short record and 30 µs for a typical one with context on PHP 8.5; a 3.6 KB body full of
   numbers takes about 0.3 ms (`php bench/records.php`). Listing only the detectors you need makes it faster.
 - **Same answers as ATO.** The detectors are ports of ATO's. Tests check them against ATO's own verdicts on 15,200

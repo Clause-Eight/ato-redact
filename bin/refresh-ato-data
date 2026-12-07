@@ -9,6 +9,7 @@ detectors=$(php -r 'require $argv[1]."/vendor/autoload.php"; echo implode(" ", a
 cd "$ato"
 go run ./cmd/ato-export keys > "$root/resources/keys.json"
 go run ./cmd/ato-export key-cases > "$root/tests/Fixtures/key-cases.jsonl"
+go run ./cmd/ato-export samples > "$root/resources/samples.json"
 # shellcheck disable=SC2086
 go run ./cmd/ato-export conformance -n 100 $detectors > "$root/tests/Fixtures/conformance.jsonl"
 git rev-parse --short HEAD > "$root/resources/ATO_REVISION"

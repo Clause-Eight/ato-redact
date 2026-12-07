@@ -22,4 +22,7 @@ return [
     'keep_keys' => [],
 
     'max_length' => 65536,
+
+    // Leave published sample values (test card numbers, specimen documents) unmasked.
+    'keep_samples' => true,
 ];

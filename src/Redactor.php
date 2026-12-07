@@ -52,6 +52,7 @@ final class Redactor
      * @param list<Detector>|null $detectors     null for all
      * @param list<string>        $keyCategories data categories masked by key name; special categories are always masked
      * @param list<string>        $keepKeys      key names that are never masked by name, compared case-insensitively
+     * @param Samples|null        $samples       published sample values to leave unmasked; null masks them too
      */
     public function __construct(
         ?array $detectors = null,
@@ -60,6 +61,7 @@ final class Redactor
         array $keyCategories = self::DEFAULT_KEY_CATEGORIES,
         array $keepKeys = [],
         private readonly int $maxLength = 65536,
+        private readonly ?Samples $samples = null,
     ) {
         $this->detectors = $detectors ?? Detectors::create();
         $this->byDigits = self::byDigits($this->detectors);
@@ -69,7 +71,7 @@ final class Redactor
 
     public static function default(#[\SensitiveParameter] ?string $tokenKey = null): self
     {
-        return new self(keys: KeyDictionary::default(), masker: new Masker($tokenKey));
+        return new self(keys: KeyDictionary::default(), masker: new Masker($tokenKey), samples: Samples::default());
     }
 
     /** Redacts a value of any shape: strings, numbers, arrays, objects, exceptions. */
@@ -216,7 +218,12 @@ final class Redactor
                 continue;
             }
 
-            $out .= substr($text, $done, $start - $done).$this->masker->mask($detector->id(), $detector->normalize($candidate));
+            $normalized = $detector->normalize($candidate);
+            if ($this->samples?->contains($detector->id(), $normalized)) {
+                continue;
+            }
+
+            $out .= substr($text, $done, $start - $done).$this->masker->mask($detector->id(), $normalized);
             $done = $start + \strlen($candidate);
         }
 
