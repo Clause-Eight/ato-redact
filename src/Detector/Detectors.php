@@ -27,6 +27,8 @@ final class Detectors
             'bg-lnch' => BgLnch::class,
             'cy-id-card' => CyIdCard::class,
             'cy-tic' => CyTic::class,
+            'cz-bank-account' => CzBankAccount::class,
+            'cz-birth-number' => CzBirthNumber::class,
             'hu-taj' => HuTaj::class,
             'hu-tax-id' => HuTaxId::class,
             'ro-cnp' => RoCnp::class,
