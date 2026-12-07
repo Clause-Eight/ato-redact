@@ -28,7 +28,12 @@ final class Matcher
 
         $found = [];
         foreach (self::alternatives($pattern) as $alternative) {
-            if (preg_match_all($alternative, $text, $matches, \PREG_OFFSET_CAPTURE)) {
+            $count = preg_match_all($alternative, $text, $matches, \PREG_OFFSET_CAPTURE);
+            if ($count === false) {
+                // Never treat a failed match as "nothing found": the caller drops the record instead.
+                throw new \RuntimeException(\sprintf('Pattern %s failed: %s.', $alternative, preg_last_error_msg()));
+            }
+            if ($count > 0) {
                 foreach ($matches[0] as [$match, $offset]) {
                     if (\strlen($match) > \strlen($found[$offset] ?? '')) {
                         $found[$offset] = $match;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ClauseEight\AtoRedact\Tests\Symfony;
 
 use ClauseEight\AtoRedact\AtoRedactBundle;
+use ClauseEight\AtoRedact\Tests\Fixtures\CustomerIdDetector;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Bundle\MonologBundle\MonologBundle;
@@ -50,6 +51,10 @@ final class TestKernel extends Kernel
             ],
         ]);
         $container->extension('ato_redact', $this->redactConfig);
+
+        $container->services()
+            ->set('test.customer_id_detector', CustomerIdDetector::class)
+            ->autoconfigure();
 
         $container->services()
             ->set('test.url_processor', UrlProcessor::class)

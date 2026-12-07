@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace ClauseEight\AtoRedact\Detector;
 
-/** @internal */
+/**
+ * Base for a detector, built-in or custom: implement id(), pattern() and valid(), override the rest as needed.
+ *
+ * @api
+ */
 abstract class AbstractDetector implements Detector
 {
     public function minDigits(): int

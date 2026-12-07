@@ -75,4 +75,37 @@ final class RedactProcessorTest extends TestCase
         self::assertSame('[ato-redact: record dropped, redaction failed]', $result->message);
         self::assertSame([], $result->context);
     }
+
+    public function testFailsClosedWhenAPatternHitsThePcreBacktrackLimit(): void
+    {
+        $catastrophic = new class extends \ClauseEight\AtoRedact\Detector\AbstractDetector {
+            public function id(): string
+            {
+                return 'catastrophic';
+            }
+
+            public function pattern(): string
+            {
+                return '/(a+)+$/';
+            }
+
+            public function valid(string $normalized): bool
+            {
+                return true;
+            }
+        };
+        $processor = new RedactProcessor(new Redactor([$catastrophic]));
+        $record = new LogRecord(new \DateTimeImmutable(), 'app', Level::Info, str_repeat('a', 5000).'c');
+
+        $limit = ini_set('pcre.backtrack_limit', '10000');
+        $jit = ini_set('pcre.jit', '0');
+        try {
+            $result = $processor($record);
+        } finally {
+            ini_set('pcre.backtrack_limit', (string) $limit);
+            ini_set('pcre.jit', (string) $jit);
+        }
+
+        self::assertSame('[ato-redact: record dropped, redaction failed]', $result->message);
+    }
 }

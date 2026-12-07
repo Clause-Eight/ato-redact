@@ -57,13 +57,36 @@ Optional, in `config/packages/ato_redact.yaml`:
 ato_redact:
     # Keyed-hash tokens ([email:3f9a1c0b]) let you follow one person across records without seeing the value.
     token_key: '%env(default::ATO_REDACT_KEY)%'
-    # Default: all. A shorter list is faster, e.g. the countries you serve.
+    # Unset runs every detector, built-in and custom; a list runs exactly those. A shorter list is faster.
     detectors: [email, iban, card, eu-phone, ro-cnp, ro-id-card, bg-egn, hu-tax-id, hu-taj]
     # Also available: location, online-identifier, demographic.
     key_categories: [name, contact, address, government-identifier, financial, birth-date, special-category]
     keep_keys: [email_template]
     max_length: 65536
 ```
+
+## Custom detectors
+
+For identifiers of your own, such as customer numbers or tokens with a known format, extend `AbstractDetector`. Keep the
+pattern bounded: it runs on every string of every record, and a pattern that hits PCRE's backtracking limit drops the
+record.
+
+```php
+use ClauseEight\AtoRedact\Detector\AbstractDetector;
+use ClauseEight\AtoRedact\Detector\Check;
+
+final class CustomerIdDetector extends AbstractDetector
+{
+    public function id(): string { return 'acme-customer-id'; }     // the mask: [acme-customer-id]
+    public function pattern(): string { return '/CUS-\d{8}/'; }
+    public function needs(): ?string { return 'CUS-'; }             // skip strings without it
+    public function valid(string $id): bool { return Check::luhn(substr($id, 4)); }
+}
+```
+
+In Symfony that is all: any service implementing `Detector` is tagged `ato_redact.detector` and runs after the built-in
+detectors. An id already in use fails when the logger is built. Without a framework, pass it to the redactor:
+`new Redactor([...Detectors::create(), new CustomerIdDetector()], KeyDictionary::default())`.
 
 ## Laravel
 
