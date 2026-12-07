@@ -1,32 +1,54 @@
 {
     "name": "clause-eight/ato-redact",
-    "description": "Masks EU personal data in log records at runtime, confirmed by check digits. Monolog processor and Symfony bundle.",
+    "description": "Masks EU personal data in log records at runtime, confirmed by check digits. Monolog processor, Symfony bundle and Laravel provider.",
     "type": "symfony-bundle",
     "license": "Apache-2.0",
-    "keywords": ["gdpr", "pii", "monolog", "symfony", "redaction", "logging", "privacy"],
+    "keywords": [
+        "gdpr",
+        "pii",
+        "monolog",
+        "symfony",
+        "laravel",
+        "redaction",
+        "logging",
+        "privacy"
+    ],
     "require": {
         "php": ">=8.2",
         "ext-mbstring": "*",
         "monolog/monolog": "^3.0"
     },
     "require-dev": {
+        "orchestra/testbench": "^10.0|^11.0",
         "phpunit/phpunit": "^11.5",
         "symfony/framework-bundle": "^7.3",
         "symfony/monolog-bundle": "^3.10|^4.0"
     },
     "suggest": {
-        "symfony/monolog-bundle": "Registers the processor on every logger channel"
+        "symfony/monolog-bundle": "Symfony: registers the processor on every logger channel",
+        "laravel/framework": "Laravel: the service provider taps every log channel"
     },
     "autoload": {
-        "psr-4": { "ClauseEight\\AtoRedact\\": "src/" }
+        "psr-4": {
+            "ClauseEight\\AtoRedact\\": "src/"
+        }
     },
     "autoload-dev": {
-        "psr-4": { "ClauseEight\\AtoRedact\\Tests\\": "tests/" }
+        "psr-4": {
+            "ClauseEight\\AtoRedact\\Tests\\": "tests/"
+        }
     },
     "config": {
         "sort-packages": true
     },
     "scripts": {
         "test": "phpunit"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "ClauseEight\\AtoRedact\\Laravel\\AtoRedactServiceProvider"
+            ]
+        }
     }
 }
