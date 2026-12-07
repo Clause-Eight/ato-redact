@@ -13,15 +13,38 @@ final class BundleTest extends TestCase
 {
     private string $logFile;
 
+    /** @var array{0: callable|null, 1: callable|null} */
+    private array $handlers;
+
     protected function setUp(): void
     {
         $this->logFile = tempnam(sys_get_temp_dir(), 'ato-redact-log');
+        $this->handlers = [self::current('exception'), self::current('error')];
     }
 
     protected function tearDown(): void
     {
+        foreach (['exception' => $this->handlers[0], 'error' => $this->handlers[1]] as $type => $original) {
+            for ($i = 0; $i < 10 && self::current($type) !== $original; ++$i) {
+                $type === 'exception' ? restore_exception_handler() : restore_error_handler();
+            }
+        }
+
         @unlink($this->logFile);
         (new Filesystem())->remove(sys_get_temp_dir().'/ato-redact-tests');
+    }
+
+    private static function current(string $type): ?callable
+    {
+        if ($type === 'exception') {
+            $handler = set_exception_handler(null);
+            restore_exception_handler();
+        } else {
+            $handler = set_error_handler(null);
+            restore_error_handler();
+        }
+
+        return $handler;
     }
 
     public function testRedactsEveryChannelAfterOtherProcessors(): void
