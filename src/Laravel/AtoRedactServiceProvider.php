@@ -18,6 +18,8 @@ use Illuminate\Support\ServiceProvider;
  */
 final class AtoRedactServiceProvider extends ServiceProvider
 {
+    public const DETECTOR_TAG = 'ato-redact.detector';
+
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../../config/ato-redact.php', 'ato-redact');
@@ -25,8 +27,13 @@ final class AtoRedactServiceProvider extends ServiceProvider
         $this->app->singleton(Redactor::class, static function ($app): Redactor {
             $config = $app['config']['ato-redact'];
 
+            $custom = [
+                ...array_map(static fn (string $class) => $app->make($class), $config['custom_detectors'] ?? []),
+                ...$app->tagged(self::DETECTOR_TAG),
+            ];
+
             return new Redactor(
-                Detectors::create($config['detectors']),
+                Detectors::create($config['detectors'], $custom, self::countries($config['countries'] ?? null)),
                 KeyDictionary::default(),
                 new Masker($config['token_key'] ?: null),
                 $config['key_categories'],
@@ -61,5 +68,19 @@ final class AtoRedactServiceProvider extends ServiceProvider
                 $tap($logger);
             }
         }
+    }
+
+    /**
+     * @param list<string>|string|null $countries a list, or comma-separated as from an environment variable
+     *
+     * @return list<string>|null
+     */
+    private static function countries(array|string|null $countries): ?array
+    {
+        if (\is_string($countries)) {
+            $countries = array_values(array_filter(array_map('trim', explode(',', $countries)), 'strlen'));
+        }
+
+        return $countries === [] ? null : $countries;
     }
 }

@@ -40,7 +40,8 @@ $logger->error('Import failed', ['exception' => $e, 'row' => "Pop, Ana, {$cnp}"]
   unless a word such as *order* or *timestamp* labels them. Numbers whose check passes for many random numbers (a
   Dutch BSN, a Greek AFM: about one in ten nine-digit numbers) and ID card numbers without any check are masked only
   next to their keyword, such as *BSN* or *passport no*, or under a key with that name. Formats that cannot be
-  anything else (an IBAN, an email address, an MRZ) are always masked. `Detectors::available()` lists them all.
+  anything else (an IBAN, an email address, an MRZ) are always masked. [docs/detectors.md](docs/detectors.md) lists
+  every detector with its check, rule and keywords.
 
 - **JSON logged as a string**, such as a request or response body, is masked key by key like context.
 - **Exceptions** are copied with a masked message and call arguments removed from the trace. The original exception
@@ -57,8 +58,11 @@ Optional, in `config/packages/ato_redact.yaml`:
 ato_redact:
     # Keyed-hash tokens ([email:3f9a1c0b]) let you follow one person across records without seeing the value.
     token_key: '%env(default::ATO_REDACT_KEY)%'
-    # Unset runs every detector, built-in and custom; a list runs exactly those. A shorter list is faster.
-    detectors: [email, iban, card, eu-phone, ro-cnp, ro-id-card, bg-egn, hu-tax-id, hu-taj]
+    # The national numbers of the countries you serve, plus every detector that works everywhere (email, IBAN,
+    # card, phone...) and your own. About three times faster than all 26 countries.
+    countries: [RO, BG, HU]
+    # Or exactly these detectors, built-in or custom. Unset (and no countries) runs everything.
+    # detectors: [email, iban, card, eu-phone, ro-cnp, ro-id-card]
     # Also available: location, online-identifier, demographic.
     key_categories: [name, contact, address, government-identifier, financial, birth-date, special-category]
     keep_keys: [email_template]
@@ -85,7 +89,16 @@ final class CustomerIdDetector extends AbstractDetector
 ```
 
 In Symfony that is all: any service implementing `Detector` is tagged `ato_redact.detector` and runs after the built-in
-detectors. An id already in use fails when the logger is built. Without a framework, pass it to the redactor:
+detectors. In Laravel, list it in `config/ato-redact.php`:
+
+```php
+'custom_detectors' => [App\Logging\CustomerIdDetector::class],
+```
+
+A package that ships detectors tags them in its own service provider instead:
+`$this->app->tag([PeselDetector::class], AtoRedactServiceProvider::DETECTOR_TAG)`.
+
+An id already in use fails when the logger is built. Without a framework, pass it to the redactor:
 `new Redactor([...Detectors::create(), new CustomerIdDetector()], KeyDictionary::default())`.
 
 ## Laravel
@@ -97,6 +110,8 @@ in the environment, or in `config/ato-redact.php` after
 
 ```dotenv
 ATO_REDACT_KEY=<YOUR_TOKEN_KEY>
+# National detectors of these countries only (detectors that work everywhere always run).
+ATO_REDACT_COUNTRIES=RO,BG,HU
 # ATO_REDACT_ENABLED=false turns it off.
 ```
 
@@ -128,7 +143,7 @@ $logger->pushProcessor(new WebProcessor());
   the worked examples of the specifications are nobody's data and are left unmasked in text (`keep_samples: false`
   masks them too). Under a personal key they are masked like anything else.
 - **Cost.** About 9 µs for a short record and 30 µs for a typical one with context on PHP 8.5; a 3.6 KB body full of
-  numbers takes about 0.3 ms (`php bench/records.php`). Listing only the detectors you need makes it faster.
+  numbers takes about 0.3 ms (`php bench/records.php`). With `countries: [RO, BG, HU]` that is 11 µs and 90 µs.
 - **Same answers as ATO.** The detectors are ports of ATO's. Tests check them against ATO's own verdicts on 15,200
   synthetic values and 11,533 field names (`bin/refresh-ato-data`).
 - **Processors on handlers** run after this one. If one adds personal data, push this processor on that handler too.

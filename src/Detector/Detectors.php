@@ -6,6 +6,75 @@ namespace ClauseEight\AtoRedact\Detector;
 
 final class Detectors
 {
+    /** The countries whose national numbers each detector finds. Detectors not listed work in every country. */
+    private const COUNTRIES = [
+        'at-social-insurance' => ['AT'],
+        'at-tax-number' => ['AT'],
+        'be-id-card' => ['BE'],
+        'be-national-register' => ['BE'],
+        'bg-egn' => ['BG'],
+        'bg-id-card' => ['BG'],
+        'bg-lnch' => ['BG'],
+        'cy-id-card' => ['CY'],
+        'cy-tic' => ['CY'],
+        'cz-bank-account' => ['CZ'],
+        'cz-birth-number' => ['CZ', 'SK'],
+        'de-id-card' => ['DE'],
+        'de-kvnr' => ['DE'],
+        'de-pension' => ['DE'],
+        'de-stnr' => ['DE'],
+        'de-tax-id' => ['DE'],
+        'ee-isikukood' => ['EE'],
+        'es-cadastral-reference' => ['ES'],
+        'es-ccc' => ['ES'],
+        'es-cups' => ['ES'],
+        'es-dni' => ['ES'],
+        'es-nie' => ['ES'],
+        'es-nss' => ['ES'],
+        'fi-hetu' => ['FI'],
+        'fi-veronumero' => ['FI'],
+        'fr-id-card' => ['FR'],
+        'fr-nir' => ['FR'],
+        'fr-spi' => ['FR'],
+        'gr-afm' => ['GR'],
+        'gr-amka' => ['GR'],
+        'gr-id-card' => ['GR'],
+        'hr-mbo' => ['HR'],
+        'hr-oib' => ['HR'],
+        'hu-id-card' => ['HU'],
+        'hu-personal-id' => ['HU'],
+        'hu-taj' => ['HU'],
+        'hu-tax-id' => ['HU'],
+        'ie-eircode' => ['IE'],
+        'ie-ppsn' => ['IE'],
+        'it-fiscal-code' => ['IT'],
+        'lt-asmens-kodas' => ['LT'],
+        'lu-national-id' => ['LU'],
+        'lv-personal-code' => ['LV'],
+        'lv-personal-code-new' => ['LV'],
+        'mt-id-card' => ['MT'],
+        'nl-bsn' => ['NL'],
+        'nl-id-card' => ['NL'],
+        'nl-onderwijsnummer' => ['NL'],
+        'pl-id-card' => ['PL'],
+        'pl-nip' => ['PL'],
+        'pl-nrb' => ['PL'],
+        'pl-pesel' => ['PL'],
+        'pl-regon' => ['PL'],
+        'pt-citizen-card' => ['PT'],
+        'pt-nif' => ['PT'],
+        'pt-niss' => ['PT'],
+        'ro-cei' => ['RO'],
+        'ro-cnp' => ['RO'],
+        'ro-id-card' => ['RO'],
+        'se-personnummer' => ['SE'],
+        'si-emso' => ['SI'],
+        'si-tax-number' => ['SI'],
+    ];
+
+    /** Alternative codes: the EU writes Greece as EL. */
+    private const COUNTRY_ALIASES = ['EL' => 'GR'];
+
     /**
      * In the order they run: containers that hold other values first (tokens, MRZ, URLs, cookies), then the
      * identifiers with their own check digit, then the broad ones that would claim a national number first.
@@ -95,14 +164,30 @@ final class Detectors
     }
 
     /**
-     * @param list<string>|null  $ids    detectors to run, built-in or custom; null for all
-     * @param iterable<Detector> $custom detectors added by the app, run after the built-in ones
+     * @param list<string>|null  $ids       detectors to run, built-in or custom; null for all
+     * @param iterable<Detector> $custom    detectors added by the app, run after the built-in ones
+     * @param list<string>|null  $countries instead of $ids: the national detectors of these countries (ISO 3166 codes)
+     *                                      and every detector that is not national, custom ones included
      *
      * @return list<Detector>
      */
-    public static function create(?array $ids = null, iterable $custom = []): array
+    public static function create(?array $ids = null, iterable $custom = [], ?array $countries = null): array
     {
-        $all = array_map(static fn (string $class): Detector => new $class(), self::available());
+        if ($ids !== null && $countries !== null) {
+            throw new \InvalidArgumentException('Choose detectors by id or by country, not both.');
+        }
+
+        $available = self::available();
+        if ($countries !== null) {
+            $wanted = self::countryCodes($countries);
+            $available = array_filter(
+                $available,
+                static fn (string $id) => ! isset(self::COUNTRIES[$id]) || array_intersect(self::COUNTRIES[$id], $wanted) !== [],
+                \ARRAY_FILTER_USE_KEY,
+            );
+        }
+
+        $all = array_map(static fn (string $class): Detector => new $class(), $available);
         foreach ($custom as $detector) {
             $id = $detector->id();
             if (isset($all[$id])) {
@@ -122,5 +207,34 @@ final class Detectors
 
             return $all[$id];
         }, $ids);
+    }
+
+    /** @return list<string> the countries with national detectors, as ISO 3166 codes */
+    public static function countries(): array
+    {
+        $codes = array_values(array_unique(array_merge(...array_values(self::COUNTRIES))));
+        sort($codes);
+
+        return $codes;
+    }
+
+    /**
+     * @param list<string> $countries
+     *
+     * @return list<string>
+     */
+    private static function countryCodes(array $countries): array
+    {
+        $known = self::countries();
+
+        return array_map(static function (string $code) use ($known): string {
+            $upper = strtoupper($code);
+            $upper = self::COUNTRY_ALIASES[$upper] ?? $upper;
+            if (! \in_array($upper, $known, true)) {
+                throw new \InvalidArgumentException(\sprintf('No national detectors for country "%s"; available: %s.', $code, implode(', ', $known)));
+            }
+
+            return $upper;
+        }, $countries);
     }
 }
