@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace ClauseEight\AtoRedact;
 
+use ClauseEight\AtoRedact\DependencyInjection\RedactLastPass;
 use ClauseEight\AtoRedact\Detector\Detectors;
 use ClauseEight\AtoRedact\Monolog\RedactProcessor;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
@@ -18,9 +20,6 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  */
 final class AtoRedactBundle extends AbstractBundle
 {
-    /** Lowest priority runs last: MonologBundle pushes processors so that higher priorities run first. */
-    public const PROCESSOR_PRIORITY = -2048;
-
     protected string $extensionAlias = 'ato_redact';
 
     public function configure(DefinitionConfigurator $definition): void
@@ -82,9 +81,13 @@ final class AtoRedactBundle extends AbstractBundle
             ]);
         $services->alias(Redactor::class, 'ato_redact.redactor');
 
-        $services->set('ato_redact.monolog_processor', RedactProcessor::class)
-            ->args([service('ato_redact.redactor')])
-            ->tag('monolog.processor', ['priority' => self::PROCESSOR_PRIORITY]);
+        $services->set(RedactLastPass::PROCESSOR, RedactProcessor::class)
+            ->args([service('ato_redact.redactor')]);
+    }
+
+    public function build(ContainerBuilder $container): void
+    {
+        $container->addCompilerPass(new RedactLastPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -100);
     }
 
     public function getPath(): string

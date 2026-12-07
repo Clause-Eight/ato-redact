@@ -53,6 +53,10 @@ final class TestKernel extends Kernel
 
         $container->services()
             ->set('test.url_processor', UrlProcessor::class)
-            ->tag('monolog.processor');
+            ->tag('monolog.processor', ['priority' => -4096]);
+
+        $container->services()
+            ->set('test.url_processor_high', UrlProcessor::class)
+            ->tag('monolog.processor', ['priority' => 4096]);
     }
 }
