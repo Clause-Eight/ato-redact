@@ -66,6 +66,11 @@ final class Detectors
             'nl-bsn' => NlBsn::class,
             'nl-id-card' => NlIdCard::class,
             'nl-onderwijsnummer' => NlOnderwijsnummer::class,
+            'pl-id-card' => PlIdCard::class,
+            'pl-nip' => PlNip::class,
+            'pl-nrb' => PlNrb::class,
+            'pl-pesel' => PlPesel::class,
+            'pl-regon' => PlRegon::class,
             'ro-cnp' => RoCnp::class,
         ];
     }
