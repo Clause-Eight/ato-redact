@@ -77,6 +77,7 @@ final class Detectors
             'ro-cei' => RoCei::class,
             'ro-cnp' => RoCnp::class,
             'ro-id-card' => RoIdCard::class,
+            'se-personnummer' => SePersonnummer::class,
         ];
     }
 
