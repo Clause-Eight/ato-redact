@@ -17,6 +17,8 @@ use Illuminate\Support\ServiceProvider;
  */
 final class AtoRedactServiceProvider extends ServiceProvider
 {
+    public const DETECTOR_TAG = 'ato-redact.detector';
+
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../../config/ato-redact.php', 'ato-redact');
@@ -24,8 +26,13 @@ final class AtoRedactServiceProvider extends ServiceProvider
         $this->app->singleton(Redactor::class, static function ($app): Redactor {
             $config = $app['config']['ato-redact'];
 
+            $custom = [
+                ...array_map(static fn (string $class) => $app->make($class), $config['custom_detectors'] ?? []),
+                ...$app->tagged(self::DETECTOR_TAG),
+            ];
+
             return new Redactor(
-                Detectors::create($config['detectors']),
+                Detectors::create($config['detectors'], $custom),
                 KeyDictionary::default(),
                 new Masker($config['token_key'] ?: null),
                 $config['key_categories'],
