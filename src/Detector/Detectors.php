@@ -51,6 +51,8 @@ final class Detectors
             'gr-id-card' => GrIdCard::class,
             'hr-mbo' => HrMbo::class,
             'hr-oib' => HrOib::class,
+            'hu-id-card' => HuIdCard::class,
+            'hu-personal-id' => HuPersonalId::class,
             'hu-taj' => HuTaj::class,
             'hu-tax-id' => HuTaxId::class,
             'ro-cnp' => RoCnp::class,
