@@ -20,6 +20,8 @@ final class Detectors
             'card' => Card::class,
             'at-social-insurance' => AtSocialInsurance::class,
             'at-tax-number' => AtTaxNumber::class,
+            'be-id-card' => BeIdCard::class,
+            'be-national-register' => BeNationalRegister::class,
             'bg-egn' => BgEgn::class,
             'hu-taj' => HuTaj::class,
             'hu-tax-id' => HuTaxId::class,
