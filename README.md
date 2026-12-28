@@ -50,7 +50,12 @@ $logger->error('Import failed', ['exception' => $e, 'row' => "Pop, Ana, {$cnp}"]
   anything else (an IBAN, an email address, an MRZ) are always masked. [docs/detectors.md](docs/detectors.md) lists
   every detector with its check, rule and keywords.
 
-- **JSON logged as a string**, such as a request or response body, is masked key by key like context.
+- **JSON logged as a string**, such as a request or response body, is masked key by key like context, also inside a
+  longer message or when it is cut short.
+- **Percent-encoded values** in URLs (`?to=name%40domain.eu`) get the same token as the plain value.
+- **Array keys, dates, enums and objects.** An array key that is itself an email address or a personal number is masked.
+  Under a personal key, dates and enums are masked too, and an object that turns into a string or number is masked as
+  that value.
 - **Exceptions** are copied with a masked message and call arguments removed from the trace. The original exception
   is not changed.
 - **Stack traces logged as text** (`getTraceAsString()`): PHP cuts string arguments to 15 characters, too short for

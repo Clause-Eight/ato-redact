@@ -84,6 +84,12 @@ final class KeyDictionary
         return $class;
     }
 
+    /** Whether a kind is one of the special categories (GDPR Art. 9 and 10) the dictionary knows. */
+    public function isSpecial(string $kind): bool
+    {
+        return \in_array($kind, array_column($this->special, 2), true);
+    }
+
     private function lookup(string $name): ?KeyClass
     {
         $tokens = self::tokenize($name);
